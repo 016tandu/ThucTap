@@ -54,7 +54,9 @@
 - [ ] Kiểm thử hiệu năng (Stress test số lượng client kết nối đồng thời).
 
 ### 🟣 Giai đoạn 5: Đóng gói & Báo cáo Tốt nghiệp (Tuần 9 - 10)
-- [ ] Đóng gói toàn bộ hệ thống bằng Docker Compose (Server, Client, Redis/DB).
-- [ ] Triển khai thử nghiệm (Render, Railway hoặc VPS cá nhân).
+- [x] Đóng gói toàn bộ hệ thống bằng Docker Compose (Server, Client, Redis, Postgres).
+- [x] Thiết lập GitHub Actions CI/CD Pipeline (`.github/workflows/ci.yml`).
+- [x] Đồng bộ và lưu trữ mã nguồn lên GitHub Repo chính thức (`016tandu/ThucTap`).
+- [ ] Triển khai trực tuyến lên Render / Railway / Vercel.
 - [ ] Viết tài liệu báo cáo thực tập tốt nghiệp (Chương 1: Tổng quan, Chương 2: Phân tích thiết kế, Chương 3: Hiện thực, Chương 4: Đánh giá).
-- [ ] Chuẩn bị slide trình chiếu và kịch bản demo cho Hội đồng chấm thi.
+- [ ] Chuẩn bị slide trình chiếu và kịch bản demo cho Giảng viên & Doanh nghiệp.

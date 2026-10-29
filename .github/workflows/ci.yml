@@ -1,0 +1,41 @@
+name: CI Build & Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Package
+        run: pnpm --filter @bombarena/shared run build
+
+      - name: Build NestJS Server
+        run: pnpm --filter @bombarena/server run build
+
+      - name: Build Vite Client
+        run: pnpm --filter @bombarena/client run build
+
+      - name: Build Astro Landing
+        run: pnpm --filter @bombarena/landing run build
