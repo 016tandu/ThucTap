@@ -1,0 +1,31 @@
+export const WS_EVENTS = {
+  // Kết nối và định danh
+  CONNECTION: {
+    INIT: 'connection:init',
+    PING: 'connection:ping',
+    PONG: 'connection:pong',
+  },
+
+  // Phòng chờ (Lobby & Room)
+  ROOM: {
+    LIST_REQUEST: 'room:list-request',
+    LIST_RESPONSE: 'room:list-response',
+    CREATE: 'room:create',
+    JOIN: 'room:join',
+    LEAVE: 'room:leave',
+    STATE_UPDATE: 'room:state-update',
+    SET_READY: 'room:set-ready',
+    CHAT_MESSAGE: 'room:chat-message',
+  },
+
+  // Tiến trình trận đấu (Game Play)
+  GAME: {
+    START: 'game:start',
+    PLAYER_INPUT: 'game:player-input',
+    STATE_SNAPSHOT: 'game:state-snapshot',
+    BOMB_PLACED: 'game:bomb-placed',
+    BOMB_EXPLODED: 'game:bomb-exploded',
+    PLAYER_ELIMINATED: 'game:player-eliminated',
+    GAME_OVER: 'game:over',
+  },
+} as const;

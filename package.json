@@ -1,0 +1,18 @@
+{
+  "name": "bombarena-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BombArena Online Multiplayer Game - Internship Project",
+  "scripts": {
+    "dev": "pnpm --parallel run dev",
+    "dev:server": "pnpm --filter @bombarena/server run dev",
+    "dev:client": "pnpm --filter @bombarena/client run dev",
+    "dev:landing": "pnpm --filter @bombarena/landing run dev",
+    "build": "pnpm -r run build",
+    "lint": "pnpm -r run lint"
+  },
+  "devDependencies": {
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.3"
+  }
+}
