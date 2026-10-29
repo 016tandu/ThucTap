@@ -214,6 +214,9 @@ export class GameService {
       player.hasShield = false;
     }
 
+    // Emit initial snapshot immediately
+    onTick(this.createSnapshot(room));
+
     room.gameLoopInterval = setInterval(() => {
       this.updateRoomGameLoop(room);
       onTick(this.createSnapshot(room));

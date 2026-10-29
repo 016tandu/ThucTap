@@ -98,14 +98,25 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage(WS_EVENTS.GAME.START)
   handleStartGame(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
     const room = this.gameService.getRoom(payload.roomId);
-    if (!room || room.hostId !== client.id) return;
+    if (!room) return;
+
+    const isHost = room.hostId === client.id;
+    const allReady = this.gameService.canStartGame(payload.roomId);
+
+    // Cho phép bắt đầu nếu là Host hoặc khi tất cả người chơi trong phòng đã sẵn sàng
+    if (!isHost && !allReady) {
+      console.log(`[Game Start Rejected] Not host and not all ready for room ${payload.roomId}`);
+      return;
+    }
 
     const started = this.gameService.startGame(payload.roomId, (snapshot) => {
       this.server.to(payload.roomId).emit(WS_EVENTS.GAME.STATE_SNAPSHOT, snapshot);
     });
 
     if (started) {
+      console.log(`[Game Started] Room: ${payload.roomId} by client: ${client.id}`);
       this.server.to(payload.roomId).emit(WS_EVENTS.GAME.START, { success: true });
+      this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
     }
   }
 

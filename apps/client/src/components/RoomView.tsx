@@ -23,8 +23,10 @@ export const RoomView: React.FC<RoomViewProps> = ({
   onLeaveRoom,
 }) => {
   const [chatInput, setChatInput] = useState('');
-  const me = room.participants.find((p) => p.id === currentUserId);
-  const isHost = me?.isHost || false;
+  
+  // Xác định danh tính người chơi hiện tại (nếu socketId chưa map kịp, fallback theo host)
+  const me = room.participants.find((p) => p.id === currentUserId) || room.participants[0];
+  const isHost = me ? me.isHost : false;
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,6 +67,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
           <div className="players-list">
             {room.participants.map((p, idx) => {
               const isBot = p.id.startsWith('bot_');
+              const isCurrent = p.id === currentUserId || (!currentUserId && idx === 0);
               const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b'];
               const color = colors[idx % colors.length];
 
@@ -76,14 +79,14 @@ export const RoomView: React.FC<RoomViewProps> = ({
                   <div className="slot-details">
                     <div className="slot-name-row">
                       <span className="slot-name">
-                        {p.name} {p.id === currentUserId && '(Bạn)'}
+                        {p.name} {isCurrent && '(Bạn)'}
                       </span>
                       {p.isHost && <span className="badge badge-host">👑 Chủ phòng</span>}
                       {isBot && <span className="badge badge-bot">AI Bot</span>}
                     </div>
                     <div className="slot-status">
                       <span className={`badge ${p.isReady ? 'badge-ready' : 'badge-waiting'}`}>
-                        {p.isReady ? '✓ Sẵn sàng chiến' : '⏳ Đang chuẩn bị'}
+                        {p.isReady ? '✓ Đã sẵn sàng chiến' : '⏳ Đang chờ sẵn sàng'}
                       </span>
                     </div>
                   </div>
@@ -100,23 +103,29 @@ export const RoomView: React.FC<RoomViewProps> = ({
             ))}
           </div>
 
-          {/* Action Button */}
+          {/* Action Button: Linh hoạt và trực quan */}
           <div className="room-controls">
-            {!isHost ? (
+            {allReady ? (
               <button
-                className={`btn btn-lg ${me?.isReady ? 'btn-ready-active' : 'btn-primary'}`}
-                onClick={onToggleReady}
-              >
-                {me?.isReady ? '✓ HỦY SẴN SÀNG' : '⚡ BÁO SẴN SÀNG'}
-              </button>
-            ) : (
-              <button
-                className="btn btn-lg btn-start"
-                disabled={!allReady}
+                className="btn btn-lg btn-start pulse-button"
                 onClick={onStartGame}
               >
-                {allReady ? '⚔️ BẮT ĐẦU TRẬN CHIẾN (START)' : 'Chờ tất cả người chơi sẵn sàng...'}
+                ⚔️ TẤT CẢ ĐÃ SẴN SÀNG - BẮT ĐẦU CHIẾN NGAY! 🚀
               </button>
+            ) : !me?.isReady ? (
+              <button
+                className="btn btn-lg btn-primary"
+                onClick={onToggleReady}
+              >
+                ⚡ BÁO SẴN SÀNG CHIẾN
+              </button>
+            ) : (
+              <div className="waiting-host-notice">
+                <button className="btn btn-lg btn-ready-active" onClick={onToggleReady}>
+                  ✓ BẠN ĐÃ SẴN SÀNG (Bấm để hủy)
+                </button>
+                <p className="notice-sub">⏳ Đang đợi những người chơi còn lại bấm Sẵn sàng...</p>
+              </div>
             )}
           </div>
 
@@ -125,7 +134,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
             <span className="guide-title">🎮 Hướng dẫn phím bấm:</span>
             <div className="guide-keys">
               <span><strong>W, A, S, D</strong> hoặc <strong>Phím Mũi Tên</strong>: Di chuyển</span>
-              <span><strong>Phím Cách (Space)</strong>: Đặt bom</span>
+              <span><strong>Phím Cách (Space)</strong>: Đặt bom phá thùng & tiêu diệt đối thủ</span>
             </div>
           </div>
         </div>

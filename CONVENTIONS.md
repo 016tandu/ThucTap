@@ -94,3 +94,10 @@ export const WS_EVENTS = {
 * Định danh Bot: Sử dụng prefix `bot_<timestamp>_<rand>` để phân biệt với Socket client người chơi thật.
 * Vòng lặp điều khiển: Toàn bộ quyết định di chuyển và đặt bom của Bot được tính toán tại Server-authoritative Game Loop (không chạy ở client).
 
+---
+
+## 8. 🎮 Room Ready & Game Start UX Pattern
+* **Tự động mở khóa nút Bắt đầu:** Khi tất cả thành viên trong phòng (bao gồm Bots) đều ở trạng thái `isReady === true`, toàn bộ client lập tức hiển thị nút `⚔️ BẮT ĐẦU CHIẾN NGAY!`.
+* **Khử bẫy khóa Host (Host Lockout Prevention):** Cho phép bất kỳ người chơi nào đã sẵn sàng kích hoạt lệnh bắt đầu khi cả phòng đã sẵn sàng, tránh trường hợp người chơi thứ 2 bấm Sẵn sàng nhưng phải đợi vô định nếu Host chưa thao tác.
+
+
