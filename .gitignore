@@ -30,7 +30,7 @@ build/
 out/
 .astro/
 .next/
-Game/
+/Game/
 
 # Environment variables
 .env
