@@ -49,7 +49,4 @@ pnpm dev
 
 ---
 
-## 👤 Thông tin thực tập
-* **Sinh viên thực hiện:** 016tandu
-* **Học phần:** Thực tập tốt nghiệp
-* **Thời gian thực hiện:** 2026
+

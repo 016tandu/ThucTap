@@ -123,6 +123,23 @@ export class GameService {
     return true;
   }
 
+  addBot(roomId: string): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.players.size >= room.maxPlayers || room.status !== 'WAITING') {
+      return false;
+    }
+
+    const botId = `bot_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const botNames = ['CyberBot 🤖', 'MechaBomber 👾', 'AI Destroyer 💀', 'TurboBot 🚀'];
+    const botName = botNames[room.players.size % botNames.length];
+    
+    const success = this.addPlayerToRoom(roomId, botId, botName);
+    if (success) {
+      room.readyMap.set(botId, true);
+    }
+    return success;
+  }
+
   removePlayer(playerId: string): { roomId: string | null; wasHost: boolean } {
     for (const [roomId, room] of this.rooms.entries()) {
       if (room.players.has(playerId)) {
@@ -285,6 +302,38 @@ export class GameService {
     } else if (room.players.size === 1 && alivePlayers.length === 0) {
       room.status = 'ENDED';
       room.winnerId = null;
+    }
+
+    // 4. Update AI Bots
+    if (room.tick % 4 === 0) {
+      for (const [pId, player] of room.players.entries()) {
+        if (pId.startsWith('bot_') && player.isAlive) {
+          this.updateBotAction(room, player);
+        }
+      }
+    }
+  }
+
+  private updateBotAction(room: InternalRoom, bot: PlayerState): void {
+    const directions: ('UP' | 'DOWN' | 'LEFT' | 'RIGHT')[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
+    const validDirs = directions.filter((dir) => {
+      let tx = bot.x;
+      let ty = bot.y;
+      if (dir === 'UP') ty -= 1;
+      if (dir === 'DOWN') ty += 1;
+      if (dir === 'LEFT') tx -= 1;
+      if (dir === 'RIGHT') tx += 1;
+      return this.canWalkOn(room, tx, ty);
+    });
+
+    if (validDirs.length > 0) {
+      const chosenDir = validDirs[Math.floor(Math.random() * validDirs.length)];
+      const shouldBomb = Math.random() < 0.12 && bot.bombCount < bot.maxBombs;
+      this.handlePlayerInput(room.id, bot.id, {
+        direction: chosenDir,
+        placeBomb: shouldBomb,
+        seq: room.tick,
+      });
     }
   }
 

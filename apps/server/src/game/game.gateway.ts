@@ -82,6 +82,19 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, roomInfo);
   }
 
+  @SubscribeMessage(WS_EVENTS.ROOM.ADD_BOT)
+  handleAddBot(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
+    const room = this.gameService.getRoom(payload.roomId);
+    if (!room || room.hostId !== client.id) return;
+    
+    const added = this.gameService.addBot(payload.roomId);
+    if (added) {
+      const roomInfo = this.gameService.getRoomInfo(payload.roomId);
+      this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, roomInfo);
+      this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
+    }
+  }
+
   @SubscribeMessage(WS_EVENTS.GAME.START)
   handleStartGame(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
     const room = this.gameService.getRoom(payload.roomId);

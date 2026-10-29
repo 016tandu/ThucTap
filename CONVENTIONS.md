@@ -74,3 +74,23 @@ export const WS_EVENTS = {
 ## 4. 🧹 Code Formatting & Linting
 * Sử dụng **Prettier** cho formatting (2 spaces, single quotes hoặc double quotes thống nhất, no tabs).
 * Sử dụng **ESLint** với config recommended cho React/Preact/Node/TypeScript.
+
+---
+
+## 5. 🔌 Socket Lifecycle & Connection Resilience
+* **Xử lý Race Condition:** Luôn kiểm tra `if (socket.connected)` khi component mount để tránh miss sự kiện `'connect'`.
+* **Trạng thái UI minh bạch:** Luôn có indicator trực quan cho người dùng biết trạng thái kết nối mạng (🟢 Online / 🔴 Disconnected).
+* **Guarded Emits:** Trước khi emit sự kiện phòng/trận, luôn kiểm tra kết nối, nếu mất kết nối phải chủ động gọi `socket.connect()` và cảnh báo người dùng.
+
+---
+
+## 6. 🔊 Sound & Web Audio Synthesis
+* Sử dụng **Web Audio API (`AudioContext`)** để tổng hợp âm thanh retro 8-bit theo thời gian thực (Zero Asset Overhead).
+* Cơ chế tự động fallback khi trình duyệt yêu cầu User Interaction trước khi phát âm thanh.
+
+---
+
+## 7. 🤖 AI Bot Architecture
+* Định danh Bot: Sử dụng prefix `bot_<timestamp>_<rand>` để phân biệt với Socket client người chơi thật.
+* Vòng lặp điều khiển: Toàn bộ quyết định di chuyển và đặt bom của Bot được tính toán tại Server-authoritative Game Loop (không chạy ở client).
+

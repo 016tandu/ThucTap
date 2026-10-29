@@ -33,16 +33,19 @@
 - [x] Xây dựng Landing Page trên Astro (`apps/landing`).
 
 ### 🟡 Giai đoạn 2: Xây dựng Backend & Real-time Core (Tuần 3 - 4)
-- [ ] Khởi tạo NestJS WebSocket Gateway (Socket.io).
-- [ ] Xây dựng mô hình Server-authoritative Game Loop (Tick rate 20-30Hz).
-- [ ] Định nghĩa các gói tin trạng thái Game State và Socket Event.
-- [ ] Xây dựng logic quản lý Room / Lobby (Tạo phòng, vào phòng, mã PIN).
+- [x] Khởi tạo NestJS WebSocket Gateway (Socket.io).
+- [x] Xây dựng mô hình Server-authoritative Game Loop (Tick rate 20Hz).
+- [x] Định nghĩa các gói tin trạng thái Game State và Socket Event (Pure ESM).
+- [x] Xây dựng logic quản lý Room / Lobby (Tạo phòng, vào phòng, rời phòng).
+- [x] Tích hợp AI Bot tự động (di chuyển và đặt bom cạnh thùng gỗ).
 
 ### 🟡 Giai đoạn 3: Xây dựng Frontend & Virtual DOM HUD (Tuần 5 - 6)
-- [ ] Xây dựng Client Game Engine (Vite + Canvas / Pixi.js hoặc Virtual DOM UI).
-- [ ] Tích hợp WebSocket Client và đồng bộ Game Loop từ Server.
-- [ ] Thiết kế giao diện phòng chờ (Lobby), danh sách phòng, bảng điểm realtime bằng Virtual DOM.
-- [ ] Xây dựng Landing Page giới thiệu game bằng Astro (tối ưu hiệu năng, SEO).
+- [x] Xây dựng Client Game Engine Canvas 60 FPS (Vite + Canvas + Neon Grid).
+- [x] Tích hợp WebSocket Client và đồng bộ Game Loop 20Hz từ Server.
+- [x] Thiết kế giao diện phòng chờ (Lobby), danh sách phòng, bảng điểm realtime bằng Virtual DOM.
+- [x] Xử lý Socket Race Condition & thanh hiển thị trạng thái kết nối máy chủ.
+- [x] Tích hợp bộ tổng hợp âm thanh Retro 8-bit Web Audio API (không phụ thuộc asset).
+- [x] Xây dựng Landing Page giới thiệu game bằng Astro (tối ưu hiệu năng, SEO).
 
 ### 🔴 Giai đoạn 4: Tối ưu mạng & Hoàn thiện tính năng (Tuần 7 - 8)
 - [ ] Cài đặt Client Prediction & Server Reconciliation (giảm giật lag mạng).

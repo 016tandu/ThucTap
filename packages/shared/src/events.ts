@@ -15,6 +15,7 @@ export const WS_EVENTS = {
     LEAVE: 'room:leave',
     STATE_UPDATE: 'room:state-update',
     SET_READY: 'room:set-ready',
+    ADD_BOT: 'room:add-bot',
     CHAT_MESSAGE: 'room:chat-message',
   },
 
