@@ -25,9 +25,12 @@
 ### 🟢 Giai đoạn 1: Khởi tạo dự án & Thiết kế hệ thống (Tuần 1 - 2)
 - [x] Thiết lập kho mã nguồn Git & nhánh `main`.
 - [x] Chuẩn hóa bộ tài liệu quy chuẩn (`CONVENTIONS.md`, `PROGRESS.md`, `FILEMAP.md`, `ARCHITECTURE.md`).
-- [ ] Lựa chọn chính thức đề tài Web Game & hoàn thiện Game Design Document (`GDD.md`).
-- [ ] Khởi tạo Monorepo (`apps/client`, `apps/server`, `packages/shared-types`).
-- [ ] Thiết lập linter, prettier và cấu hình TypeScript.
+- [x] Lựa chọn chính thức đề tài Web Game & hoàn thiện Game Design Document (`GDD.md`).
+- [x] Khởi tạo Monorepo (`apps/client`, `apps/server`, `apps/landing`, `packages/shared`).
+- [x] Xây dựng package `@bombarena/shared` (WS Events, Types, Game Constants).
+- [x] Xây dựng WebSocket Gateway & Game Loop trên NestJS (`apps/server`).
+- [x] Xây dựng Virtual DOM UI & Game Canvas trên Vite React (`apps/client`).
+- [x] Xây dựng Landing Page trên Astro (`apps/landing`).
 
 ### 🟡 Giai đoạn 2: Xây dựng Backend & Real-time Core (Tuần 3 - 4)
 - [ ] Khởi tạo NestJS WebSocket Gateway (Socket.io).

@@ -1,0 +1,110 @@
+---
+// BombArena Landing Page (Astro)
+---
+
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="generator" content={Astro.generator} />
+    <title>BombArena Online - Đấu Trường Đặt Bom Sinh Tồn</title>
+    <style>
+      :root {
+        --primary: #f59e0b;
+        --dark: #0f172a;
+        --card: #1e293b;
+        --text: #f8fafc;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        background-color: var(--dark);
+        color: var(--text);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        padding: 2rem;
+        box-sizing: border-box;
+      }
+      .hero {
+        text-align: center;
+        max-width: 700px;
+      }
+      h1 {
+        font-size: 3rem;
+        margin-bottom: 0.5rem;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+      p.subtitle {
+        font-size: 1.25rem;
+        color: #94a3b8;
+        margin-bottom: 2rem;
+      }
+      .cta-btn {
+        display: inline-block;
+        background: linear-gradient(135deg, #f59e0b, #d97706);
+        color: #000;
+        font-weight: 700;
+        padding: 0.85rem 2rem;
+        border-radius: 9999px;
+        text-decoration: none;
+        box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      .cta-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(245, 158, 11, 0.6);
+      }
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 1.5rem;
+        margin-top: 3rem;
+        width: 100%;
+        max-width: 800px;
+      }
+      .feature-card {
+        background: var(--card);
+        padding: 1.5rem;
+        border-radius: 12px;
+        border: 1px solid #334155;
+      }
+      .feature-card h3 {
+        margin-top: 0;
+        color: var(--primary);
+      }
+      .feature-card p {
+        color: #94a3b8;
+        font-size: 0.95rem;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hero">
+      <h1>💣 BombArena Online</h1>
+      <p class="subtitle">Đấu trường đặt bom trực tuyến đa người chơi thời gian thực - Báo cáo Thực tập tốt nghiệp</p>
+      <a href="http://localhost:5173" class="cta-btn">🚀 Vào Game Chiến Ngay</a>
+    </div>
+
+    <div class="features">
+      <div class="feature-card">
+        <h3>⚡ Real-time WebSocket</h3>
+        <p>Đồng bộ trạng thái trận đấu với tần số 20 Ticks/giây, độ trễ cực thấp.</p>
+      </div>
+      <div class="feature-card">
+        <h3>🛡️ Server-Authoritative</h3>
+        <p>Máy chủ NestJS tính toán logic va chạm và vụ nổ, chống gian lận tuyệt đối.</p>
+      </div>
+      <div class="feature-card">
+        <h3>✨ Virtual DOM HUD</h3>
+        <p>Giao diện phòng chờ, mini-chat và HUD chiến đấu mượt mà với React & Vite.</p>
+      </div>
+    </div>
+  </body>
+</html>
