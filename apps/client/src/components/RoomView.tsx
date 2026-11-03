@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { RoomInfo, ChatMessage } from '@bombarena/shared';
+import { BotDifficulty, type RoomInfo, type ChatMessage } from '@bombarena/shared';
 
 interface RoomViewProps {
   room: RoomInfo;
@@ -10,6 +10,8 @@ interface RoomViewProps {
   onStartGame: () => void;
   onSendMessage: (text: string) => void;
   onLeaveRoom: () => void;
+  /** Host changes bot difficulty */
+  onSetDifficulty: (difficulty: BotDifficulty) => void;
 }
 
 export const RoomView: React.FC<RoomViewProps> = ({
@@ -18,6 +20,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
   chatMessages,
   onToggleReady,
   onAddBot,
+  onSetDifficulty,
   onStartGame,
   onSendMessage,
   onLeaveRoom,
@@ -37,6 +40,10 @@ export const RoomView: React.FC<RoomViewProps> = ({
 
   const allReady = room.participants.length > 0 && room.participants.every((p) => p.isReady);
   const canAddBot = isHost && room.participants.length < room.maxPlayers;
+  const handleDifficultyChange = (value: string) => {
+    const difficulty = Object.values(BotDifficulty).find((item) => item === value);
+    if (difficulty) onSetDifficulty(difficulty);
+  };
 
   return (
     <div className="room-container">
@@ -57,10 +64,23 @@ export const RoomView: React.FC<RoomViewProps> = ({
         <div className="participants-panel">
           <div className="panel-header">
             <h3>Danh sách chiến binh ({room.participants.length}/{room.maxPlayers})</h3>
-            {canAddBot && (
-              <button className="btn btn-bot" onClick={onAddBot} title="Thêm bot máy để thử nghiệm ngay">
-                🤖 Thêm Bot AI
-              </button>
+            {isHost && (
+              <>
+                <select
+                  value={room.botDifficulty ?? BotDifficulty.EASY}
+                  onChange={(event) => handleDifficultyChange(event.currentTarget.value)}
+                  className="difficulty-select"
+                >
+                  <option value={BotDifficulty.EASY}>Easy</option>
+                  <option value={BotDifficulty.MEDIUM}>Medium</option>
+                  <option value={BotDifficulty.HARD}>Hard</option>
+                </select>
+                {canAddBot && (
+                  <button className="btn btn-bot" onClick={onAddBot} title="Thêm bot máy để thử nghiệm ngay">
+                    🤖 Thêm Bot AI
+                  </button>
+                )}
+              </>
             )}
           </div>
 

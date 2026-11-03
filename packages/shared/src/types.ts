@@ -78,6 +78,12 @@ export interface RoomParticipant {
   isHost: boolean;
 }
 
+export enum BotDifficulty {
+  EASY = 'EASY',
+  MEDIUM = 'MEDIUM',
+  HARD = 'HARD',
+}
+
 export interface RoomInfo {
   id: string;
   name: string;
@@ -86,6 +92,8 @@ export interface RoomInfo {
   currentPlayers: number;
   status: 'WAITING' | 'PLAYING' | 'ENDED';
   participants: RoomParticipant[];
+  /** Difficulty for AI bots in this room */
+  botDifficulty?: BotDifficulty;
 }
 
 export interface ChatMessage {

@@ -17,6 +17,8 @@ export const WS_EVENTS = {
     SET_READY: 'room:set-ready',
     ADD_BOT: 'room:add-bot',
     CHAT_MESSAGE: 'room:chat-message',
+    // New event for setting bot difficulty
+    SET_DIFFICULTY: 'room:set-difficulty',
   },
 
   // Tiến trình trận đấu (Game Play)

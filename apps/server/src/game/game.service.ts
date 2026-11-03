@@ -10,6 +10,7 @@ import {
   type GameSnapshot,
   type RoomInfo,
   type PlayerInputPayload,
+  BotDifficulty,
 } from '@bombarena/shared';
 
 interface InternalRoom {
@@ -20,6 +21,7 @@ interface InternalRoom {
   players: Map<string, PlayerState>;
   readyMap: Map<string, boolean>;
   hostId: string;
+  botDifficulty: BotDifficulty;
   map: number[][];
   bombs: BombState[];
   explosions: ExplosionCell[];
@@ -43,6 +45,7 @@ export class GameService {
       players: new Map(),
       readyMap: new Map(),
       hostId,
+      botDifficulty: BotDifficulty.EASY,
       map: this.generateMap(),
       bombs: [],
       explosions: [],
@@ -84,7 +87,15 @@ export class GameService {
       currentPlayers: room.players.size,
       status: room.status,
       participants,
+      botDifficulty: room.botDifficulty,
     };
+  }
+
+  setBotDifficulty(roomId: string, difficulty: BotDifficulty): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.status !== 'WAITING') return false;
+    room.botDifficulty = difficulty;
+    return true;
   }
 
   addPlayerToRoom(roomId: string, playerId: string, playerName: string): boolean {
@@ -308,7 +319,12 @@ export class GameService {
     }
 
     // 4. Update AI Bots
-    if (room.tick % 4 === 0) {
+    const botActionInterval = {
+      [BotDifficulty.EASY]: 8,
+      [BotDifficulty.MEDIUM]: 4,
+      [BotDifficulty.HARD]: 2,
+    }[room.botDifficulty];
+    if (room.tick % botActionInterval === 0) {
       for (const [pId, player] of room.players.entries()) {
         if (pId.startsWith('bot_') && player.isAlive) {
           this.updateBotAction(room, player);

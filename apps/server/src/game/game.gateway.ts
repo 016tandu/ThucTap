@@ -9,7 +9,7 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { GameService } from './game.service';
-import { WS_EVENTS, type PlayerInputPayload } from '@bombarena/shared';
+import { BotDifficulty, WS_EVENTS, type PlayerInputPayload } from '@bombarena/shared';
 
 @WebSocketGateway({
   cors: {
@@ -92,6 +92,21 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
       const roomInfo = this.gameService.getRoomInfo(payload.roomId);
       this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, roomInfo);
       this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
+    }
+  }
+
+  @SubscribeMessage(WS_EVENTS.ROOM.SET_DIFFICULTY)
+  handleSetBotDifficulty(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; difficulty: BotDifficulty },
+  ) {
+    const room = this.gameService.getRoom(payload.roomId);
+    if (!room || room.hostId !== client.id) return;
+    if (!Object.values(BotDifficulty).includes(payload.difficulty)) return;
+
+    const updated = this.gameService.setBotDifficulty(payload.roomId, payload.difficulty);
+    if (updated) {
+      this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(payload.roomId));
     }
   }
 

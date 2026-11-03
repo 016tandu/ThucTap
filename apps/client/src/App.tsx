@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { socket } from './services/socket';
-import { WS_EVENTS, type RoomInfo, type GameSnapshot, type ChatMessage, type Direction } from '@bombarena/shared';
+import { WS_EVENTS, type BotDifficulty, type RoomInfo, type GameSnapshot, type ChatMessage, type Direction } from '@bombarena/shared';
 import { LobbyView } from './components/LobbyView';
 import { RoomView } from './components/RoomView';
 import { GameCanvas } from './components/GameCanvas';
@@ -168,6 +168,12 @@ export function App() {
     }
   };
 
+  const handleSetDifficulty = (difficulty: BotDifficulty) => {
+    if (currentRoom) {
+      socket.emit(WS_EVENTS.ROOM.SET_DIFFICULTY, { roomId: currentRoom.id, difficulty });
+    }
+  };
+
   const handleStartGame = () => {
     sounds.playClick();
     if (currentRoom) {
@@ -284,6 +290,7 @@ export function App() {
           chatMessages={chatMessages}
           onToggleReady={handleToggleReady}
           onAddBot={handleAddBot}
+          onSetDifficulty={handleSetDifficulty}
           onStartGame={handleStartGame}
           onSendMessage={handleSendMessage}
           onLeaveRoom={handleLeaveRoom}
