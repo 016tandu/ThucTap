@@ -9,7 +9,12 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { GameService } from './game.service';
-import { BotDifficulty, WS_EVENTS, type PlayerInputPayload } from '@bombarena/shared';
+import {
+  BotDifficulty,
+  WS_EVENTS,
+  type PlayerInputPayload,
+  type GameMode,
+} from '@bombarena/shared';
 
 @WebSocketGateway({
   cors: {
@@ -43,7 +48,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage(WS_EVENTS.ROOM.CREATE)
   handleCreateRoom(
     @ConnectedSocket() client: Socket,
-    @MessageBody() payload: { roomName: string; playerName: string },
+    @MessageBody() payload: { roomName: string; playerName: string; gameMode?: GameMode },
   ) {
     const roomId = `room_${Date.now().toString(36)}`;
     const roomInfo = this.gameService.createRoom(
@@ -51,6 +56,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
       payload.roomName || 'Vòng Đấu Bom',
       client.id,
       payload.playerName || 'Người chơi',
+      payload.gameMode || 'PVP',
     );
 
     client.join(roomId);
@@ -86,7 +92,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
   handleAddBot(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
     const room = this.gameService.getRoom(payload.roomId);
     if (!room || room.hostId !== client.id) return;
-    
+
     const added = this.gameService.addBot(payload.roomId);
     if (added) {
       const roomInfo = this.gameService.getRoomInfo(payload.roomId);
@@ -107,6 +113,21 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const updated = this.gameService.setBotDifficulty(payload.roomId, payload.difficulty);
     if (updated) {
       this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(payload.roomId));
+    }
+  }
+
+  @SubscribeMessage(WS_EVENTS.ROOM.SET_MODE)
+  handleSetRoomMode(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; mode: GameMode },
+  ) {
+    const room = this.gameService.getRoom(payload.roomId);
+    if (!room || room.hostId !== client.id) return;
+
+    const updated = this.gameService.setRoomMode(payload.roomId, payload.mode);
+    if (updated) {
+      this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(payload.roomId));
+      this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
     }
   }
 
@@ -141,6 +162,15 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: { roomId: string; input: PlayerInputPayload },
   ) {
     this.gameService.handlePlayerInput(payload.roomId, client.id, payload.input);
+  }
+
+  @SubscribeMessage(WS_EVENTS.PVE.SHOP_BUY)
+  handleShopBuy(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; itemId: string },
+  ) {
+    const result = this.gameService.buyShopItem(payload.roomId, client.id, payload.itemId);
+    client.emit(WS_EVENTS.PVE.SHOP_UPDATE, result);
   }
 
   @SubscribeMessage(WS_EVENTS.ROOM.CHAT_MESSAGE)

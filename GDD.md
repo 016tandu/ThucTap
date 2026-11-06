@@ -52,3 +52,28 @@ stateDiagram-v2
 * **Server Tick Rate:** 20 Ticks/giây (50ms mỗi snapshot).
 * **Client Input Payload:** `{ direction: 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'NONE', placeBomb: boolean }`.
 * **Server Snapshot Payload:** Vị trí các người chơi, danh sách bom đang đếm ngược, danh sách tia lửa nổ, danh sách items còn trên bản đồ, điểm số và trạng thái sống/chết.
+
+---
+
+## 5. 🛡️ Chế Độ PvE Co-Op (Hợp Tác Sinh Tồn 20 Waves & 5 Bosses)
+
+### 5.1 Cấu trúc 20 Waves
+1. **Wave 1 - 4 (Làng Mạc):** Quái cận chiến (Melee Minions).
+2. **Wave 5 (Làng Mạc):** **Boss 1 - Forest King** (Gọi đệ tử & Giậm đất gây choáng 1.5s).
+3. **Wave 6 - 9 (Sa Mạc):** Quái bắn xa & Quái biến tốc.
+4. **Wave 10 (Sa Mạc):** **Boss 2 - Desert Serpent** (Bão cát cuộn trào & Dash xuyên thùng).
+5. **Wave 11 - 14 (Băng Giá):** Quái người đá giáp dày (Tank) & Quái bom tự sát (Kamikaze).
+6. **Wave 15 (Băng Giá):** **Boss 3 - Frost Golem** (Đóng băng hoãn nổ bom & Bắn đạn tuyết).
+7. **Wave 16 - 17:** Quái tinh anh hỗn hợp (Elite & Kamikaze).
+8. **Wave 18:** **Boss 4 - Inferno Titan** (Phun lửa chữ thập 5x5 & Mưa bom tử thần).
+9. **Wave 19:** Quái tinh anh hỗn hợp cao cấp.
+10. **Wave 20:** **Final Boss - Void Overlord** (Dịch chuyển tức thời & Bom nguyên tử hủy diệt).
+
+### 5.2 Cửa Hàng Nâng Cấp Inter-Wave
+Sau mỗi Wave dọn sạch quái vật, phòng chuyển sang `SHOP_PHASE` đếm ngược 20 giây:
+- **Hồi Máu Cấp Tốc:** Refill 50 HP (30 Coins).
+- **Tăng Máu Tối Đa:** +20 Max HP (50 Coins).
+- **Giáp Hợp Kim:** +5% Defense (40 Coins).
+- **Giày Băng Đồng:** +1 Speed (35 Coins).
+- **Kíp Nổ Nhanh:** -10% Thời gian bom nổ (45 Coins).
+- **Thuốc Bổ Trợ:** +10% Cooldown Reduction (50 Coins).

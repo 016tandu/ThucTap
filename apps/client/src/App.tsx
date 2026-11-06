@@ -1,10 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { socket } from './services/socket';
-import { WS_EVENTS, type BotDifficulty, type RoomInfo, type GameSnapshot, type ChatMessage, type Direction } from '@bombarena/shared';
+import {
+  WS_EVENTS,
+  type BotDifficulty,
+  type GameMode,
+  type RoomInfo,
+  type GameSnapshot,
+  type ChatMessage,
+  type Direction,
+} from '@bombarena/shared';
 import { LobbyView } from './components/LobbyView';
 import { RoomView } from './components/RoomView';
 import { GameCanvas } from './components/GameCanvas';
 import { GameHUD } from './components/GameHUD';
+import { ShopModal } from './components/ShopModal';
+import { inputHandler } from './engine/InputHandler';
 import { sounds } from './utils/sound';
 import './App.css';
 
@@ -12,7 +22,7 @@ type ScreenState = 'LOBBY' | 'ROOM' | 'GAME';
 
 export function App() {
   const [screen, setScreen] = useState<ScreenState>('LOBBY');
-  const [isConnected, setIsConnected] = useState<boolean>(socket.connected);
+  const [isConnected, setIsConnected] = useState<boolean>(() => socket.connected);
   const [playerName, setPlayerName] = useState(() => {
     return localStorage.getItem('bombarena_player_name') || `Player_${Math.floor(Math.random() * 900 + 100)}`;
   });
@@ -20,7 +30,7 @@ export function App() {
   const [currentRoom, setCurrentRoom] = useState<RoomInfo | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null);
-  const [socketId, setSocketId] = useState<string>(socket.id || '');
+  const [socketId, setSocketId] = useState<string>(() => socket.id || '');
   const [isMuted, setIsMuted] = useState<boolean>(sounds.getMuted());
 
   const inputSeqRef = useRef(0);
@@ -32,11 +42,9 @@ export function App() {
     localStorage.setItem('bombarena_player_name', playerName);
   }, [playerName]);
 
-  // Thiết lập Socket Listeners và xử lý Race Condition khi socket đã kết nối sẵn
+  // Thiết lập Socket Listeners
   useEffect(() => {
     if (socket.connected) {
-      setIsConnected(true);
-      setSocketId(socket.id || '');
       socket.emit(WS_EVENTS.ROOM.LIST_REQUEST);
     }
 
@@ -109,6 +117,14 @@ export function App() {
       setGameSnapshot(snapshot);
     };
 
+    const onShopUpdate = (res: { success: boolean; message: string }) => {
+      if (res.success) {
+        sounds.playShopSuccess();
+      } else {
+        sounds.playShopFail();
+      }
+    };
+
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on(WS_EVENTS.ROOM.LIST_RESPONSE, onRoomList);
@@ -117,6 +133,7 @@ export function App() {
     socket.on(WS_EVENTS.ROOM.CHAT_MESSAGE, onChatMessage);
     socket.on(WS_EVENTS.GAME.START, onGameStart);
     socket.on(WS_EVENTS.GAME.STATE_SNAPSHOT, onGameSnapshot);
+    socket.on(WS_EVENTS.PVE.SHOP_UPDATE, onShopUpdate);
 
     return () => {
       socket.off('connect', onConnect);
@@ -127,6 +144,7 @@ export function App() {
       socket.off(WS_EVENTS.ROOM.CHAT_MESSAGE, onChatMessage);
       socket.off(WS_EVENTS.GAME.START, onGameStart);
       socket.off(WS_EVENTS.GAME.STATE_SNAPSHOT, onGameSnapshot);
+      socket.off(WS_EVENTS.PVE.SHOP_UPDATE, onShopUpdate);
     };
   }, [screen, socketId]);
 
@@ -138,7 +156,7 @@ export function App() {
       socket.connect();
       return;
     }
-    socket.emit(WS_EVENTS.ROOM.CREATE, { roomName, playerName });
+    socket.emit(WS_EVENTS.ROOM.CREATE, { roomName, playerName, gameMode: 'PVP' });
   };
 
   const handleJoinRoom = (roomId: string) => {
@@ -171,6 +189,18 @@ export function App() {
   const handleSetDifficulty = (difficulty: BotDifficulty) => {
     if (currentRoom) {
       socket.emit(WS_EVENTS.ROOM.SET_DIFFICULTY, { roomId: currentRoom.id, difficulty });
+    }
+  };
+
+  const handleSetMode = (mode: GameMode) => {
+    if (currentRoom) {
+      socket.emit(WS_EVENTS.ROOM.SET_MODE, { roomId: currentRoom.id, mode });
+    }
+  };
+
+  const handleBuyShopItem = (itemId: string) => {
+    if (currentRoom) {
+      socket.emit(WS_EVENTS.PVE.SHOP_BUY, { roomId: currentRoom.id, itemId });
     }
   };
 
@@ -225,48 +255,33 @@ export function App() {
   useEffect(() => {
     if (screen !== 'GAME') return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
-        e.preventDefault();
-      }
+    inputHandler.start((direction, placeBomb) => {
+      sendInput(direction, placeBomb);
+    });
 
-      let dir: Direction = 'NONE';
-      let bomb = false;
-
-      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') dir = 'UP';
-      else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') dir = 'DOWN';
-      else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') dir = 'LEFT';
-      else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') dir = 'RIGHT';
-
-      if (e.key === ' ' || e.code === 'Space') bomb = true;
-
-      if (dir !== 'NONE' || bomb) {
-        sendInput(dir, bomb);
-      }
+    return () => {
+      inputHandler.stop();
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [screen, sendInput]);
 
   return (
     <div className="app-root">
-      {/* Top Universal Navbar */}
-      <header className="global-header">
-        <div className="brand-badge">
-          <span className="bomb-icon">💣</span>
-          <span className="brand-text">BOMB<b>ARENA</b></span>
-          <span className="version-pill">v1.0 (Live)</span>
+      {/* Top Universal App Navigation Bar */}
+      <header className="app-header">
+        <div className="header-left">
+          <span className="app-logo">💣</span>
+          <h1 className="app-title">BOMBARENA ONLINE</h1>
+          <span className="badge badge-beta">PvE & Multi-Biome 2.0</span>
         </div>
 
-        <div className="header-meta">
-          <div className={`status-pill ${isConnected ? 'online' : 'offline'}`}>
-            <span className="dot" />
-            <span>{isConnected ? 'Server Online (Port 4000)' : 'Mất kết nối máy chủ'}</span>
+        <div className="header-right">
+          <div className="connection-status">
+            <span className={`status-indicator ${isConnected ? 'online' : 'offline'}`} />
+            <span className="status-text">{isConnected ? '🟢 Máy chủ Trực tuyến' : '🔴 Mất kết nối'}</span>
           </div>
 
-          <button className="sound-toggle-btn" onClick={handleToggleMute} title="Bật/Tắt âm thanh">
-            {isMuted ? '🔇 Tắt tiếng' : '🔊 Âm thanh'}
+          <button className="btn-icon" onClick={handleToggleMute} title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
+            {isMuted ? '🔇' : '🔊'}
           </button>
         </div>
       </header>
@@ -291,6 +306,7 @@ export function App() {
           onToggleReady={handleToggleReady}
           onAddBot={handleAddBot}
           onSetDifficulty={handleSetDifficulty}
+          onSetMode={handleSetMode}
           onStartGame={handleStartGame}
           onSendMessage={handleSendMessage}
           onLeaveRoom={handleLeaveRoom}
@@ -305,6 +321,15 @@ export function App() {
             onBackToRoom={() => setScreen('ROOM')}
           />
           <GameCanvas snapshot={gameSnapshot} currentUserId={socket.id || socketId} />
+
+          {/* Inter-Wave Shop Modal */}
+          {gameSnapshot?.gameMode === 'PVE' && gameSnapshot?.pvePhase === 'SHOP_PHASE' && (
+            <ShopModal
+              countdown={gameSnapshot.shopCountdown || 0}
+              player={gameSnapshot.players[socket.id || socketId]}
+              onBuyItem={handleBuyShopItem}
+            />
+          )}
         </div>
       )}
     </div>

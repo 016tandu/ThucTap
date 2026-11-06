@@ -62,3 +62,30 @@ Dự án áp dụng mô hình **Client-Server Authoritative** thời gian thực
 * **Server-authoritative:** Server là nguồn dữ liệu duy nhất đáng tin cậy (Single Source of Truth).
 * **Input Rate Limiting:** Chặn spam packet từ client.
 * **State Validation:** Kiểm tra tính hợp lệ của mọi hành động trước khi ghi nhận vào state.
+
+---
+
+## 4. ⚔️ Kiến trúc Chế độ PvE Co-Op & Đa Bản Đồ (PvE Engine Architecture)
+
+### 4.1 Vòng Lặp Trạng Thái Vòng Đấu (PvE Wave Lifecycle)
+```
+[WAVE_ACTIVE: Spawn Quái & Boss] 
+              ⬇ (Quét sạch quái)
+[WAVE_COMPLETED: Kích hoạt đợt chuyển giao]
+              ⬇
+[SHOP_PHASE: Đếm ngược 20s - Mua sắm nâng cấp]
+              ⬇ (Hết 20s)
+[WAVE_PREPARE: Chuẩn bị sàn đấu mới & Chuyển Biome]
+              ⬇
+[WAVE_ACTIVE: Bắt đầu Wave n + 1]
+```
+
+### 4.2 Hệ Thống Đa Bản Đồ & Hiệu Ứng Địa Hình (Multi-Biome Engine)
+- **Làng Mạc (Village Biome):** Địa hình Bụi Cây (Bush Tile) cho phép ẩn nấp, giảm độ mờ hiển thị và ẩn khỏi tầm ngắm của quái thường.
+- **Sa Mạc (Desert Biome):** Cát Lầy (Quicksand Tile) tạo lực cản làm giảm 20% tốc độ di chuyển; Bão Cát (Sandstorm) làm giảm tầm nhìn HUD.
+- **Băng Giá (Ice Biome):** Mặt Băng (Ice Slide Tile) tạo lực quán tính trượt thêm 1-2 ô khi người chơi thả phím.
+
+### 4.3 Máy Trạng Thái Boss (Boss State Machine)
+- `IDLE` $\rightarrow$ `CHASE` $\rightarrow$ `SKILL` $\rightarrow$ `STUNNED`.
+- Quản lý Cooldown độc lập từng kỹ năng.
+- Hỗ trợ Rage Mode khi máu dưới 35%: Tăng 30% tốc độ di chuyển và giảm 30% thời gian hồi chiêu.

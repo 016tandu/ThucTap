@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 48" width="192" height="48">
+  <!-- 48x48 Desert tiles: Floor, HardWall, SoftBox, Quicksand -->
+  <g id="floor">
+    <rect x="0" y="0" width="48" height="48" fill="#d97706"/>
+    <rect x="0" y="0" width="48" height="48" fill="#b45309" opacity="0.15"/>
+    <path d="M 6 12 Q 18 16 30 10 T 44 14" stroke="#92400e" stroke-width="1.5" fill="none" opacity="0.4"/>
+  </g>
+  <g id="hard-wall" transform="translate(48, 0)">
+    <rect x="0" y="0" width="48" height="48" fill="#78350f"/>
+    <rect x="3" y="3" width="42" height="42" fill="#b45309" rx="2"/>
+    <polygon points="24,8 38,38 10,38" fill="#92400e"/>
+    <polygon points="24,14 34,36 14,36" fill="#d97706"/>
+  </g>
+  <g id="soft-box" transform="translate(96, 0)">
+    <rect x="2" y="2" width="44" height="44" fill="#a16207" rx="3"/>
+    <rect x="5" y="5" width="38" height="38" fill="#ca8a04"/>
+    <rect x="10" y="10" width="28" height="28" fill="#eab308"/>
+    <circle cx="24" cy="24" r="5" fill="#a16207"/>
+  </g>
+  <g id="quicksand" transform="translate(144, 0)">
+    <rect x="0" y="0" width="48" height="48" fill="#92400e"/>
+    <circle cx="24" cy="24" r="18" fill="#78350f"/>
+    <circle cx="24" cy="24" r="12" fill="#451a03"/>
+    <circle cx="24" cy="24" r="6" fill="#291002"/>
+  </g>
+</svg>

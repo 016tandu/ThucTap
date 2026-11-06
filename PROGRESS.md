@@ -49,12 +49,15 @@
 
 ### 🟡 Giai đoạn 4: Tối ưu mạng & Hoàn thiện tính năng (Tuần 7 - 8)
 - [ ] Cài đặt Client Prediction & Server Reconciliation (giảm giật lag mạng).
-- [ ] Thêm tính năng Chat realtime trong phòng và hiệu ứng âm thanh / vfx.
+- [x] Thêm tính năng Chat realtime trong phòng và hiệu ứng âm thanh / vfx.
 - [ ] Xử lý sự cố rớt mạng và cơ chế Reconnect vào trận.
 - [ ] Kiểm thử hiệu năng (Stress test số lượng client kết nối đồng thời).
 - [x] **Cải thiện AI Bot: Thêm lựa chọn độ khó (Easy / Medium / Hard) và UI cho host.**
-- [ ] Cải thiện nút “All Ready – Start” để phản hồi ngay khi tất cả người chơi sẵn sàng.
-- [ ] Thêm nút Back‑to‑Lobby trong HUD.
+- [x] Cải thiện nút “All Ready – Start” để phản hồi ngay khi tất cả người chơi sẵn sàng.
+- [x] Thêm nút Back‑to‑Lobby trong HUD.
+- [x] **Chế độ PvE Co-Op 20 Waves & 5 Bosses độc đáo (Forest King, Desert Serpent, Frost Golem, Inferno Titan, Void Overlord).**
+- [x] **Hệ thống Đa bản đồ & Địa hình đặc sắc (Làng Mạc - Bụi cây, Sa Mạc - Cát lầy, Băng Giá - Mặt băng).**
+- [x] **Cửa hàng Inter-Wave (20s countdown) & Hệ thống chỉ số RPG (HP, Defense, Speed, CDR, Coins).**
 
 ### 🟣 Giai đoạn 5: Đóng gói & Báo cáo Tốt nghiệp (Tuần 9 - 10)
 - [x] Đóng gói toàn bộ hệ thống bằng Docker Compose (Server, Client, Redis, Postgres).

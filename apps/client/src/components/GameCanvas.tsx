@@ -1,10 +1,10 @@
 import React, { useRef, useEffect } from 'react';
 import {
   GAME_CONSTANTS,
-  TileType,
   PowerUpType,
   type GameSnapshot,
 } from '@bombarena/shared';
+import { tilemapManager } from '../engine/TilemapManager';
 
 interface GameCanvasProps {
   snapshot: GameSnapshot | null;
@@ -15,6 +15,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const shakeRef = useRef<number>(0);
   const prevExplosionsCount = useRef<number>(0);
+  const lastTimeRef = useRef<number>(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -22,6 +23,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const currentTime = performance.now();
+    const deltaTime = lastTimeRef.current === 0 ? 0.016 : (currentTime - lastTimeRef.current) / 1000;
+    lastTimeRef.current = currentTime;
+    tilemapManager.update(deltaTime);
 
     // Trigger camera shake on new explosions
     if (snapshot.explosions.length > 0 && prevExplosionsCount.current === 0) {
@@ -48,68 +54,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
     // Clear canvas
     ctx.clearRect(-10, -10, width + 20, height + 20);
 
-    // 1. Draw Map Tiles
-    for (let y = 0; y < GAME_CONSTANTS.MAP_HEIGHT; y++) {
-      for (let x = 0; x < GAME_CONSTANTS.MAP_WIDTH; x++) {
-        const tile = snapshot.map[y]?.[x];
-        const px = x * tileSize;
-        const py = y * tileSize;
+    // 1. Draw Map Tiles by Biome (Village, Desert, Ice)
+    tilemapManager.drawMap(ctx, snapshot.map, snapshot.biome || 'VILLAGE');
 
-        // Base arena floor tile with checkerboard pattern
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#131b2e' : '#0e1526';
-        ctx.fillRect(px, py, tileSize, tileSize);
-
-        // Thin neon grid line
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(px, py, tileSize, tileSize);
-
-        if (tile === TileType.HARD_WALL) {
-          // Hard Stone Pillar with metallic bevel
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(px + 1, py + 1, tileSize - 2, tileSize - 2);
-
-          // Top highlight
-          ctx.fillStyle = '#475569';
-          ctx.fillRect(px + 3, py + 3, tileSize - 6, (tileSize - 6) / 2);
-
-          // Core plate
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(px + 6, py + 6, tileSize - 12, tileSize - 12);
-
-          // Accent rivet
-          ctx.fillStyle = '#64748b';
-          ctx.beginPath();
-          ctx.arc(px + tileSize / 2, py + tileSize / 2, 3, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (tile === TileType.SOFT_BOX) {
-          // Soft Wood Crate with drop shadow
-          ctx.fillStyle = '#92400e';
-          ctx.fillRect(px + 2, py + 2, tileSize - 4, tileSize - 4);
-
-          // Wood planks
-          ctx.fillStyle = '#b45309';
-          ctx.fillRect(px + 4, py + 4, tileSize - 8, tileSize - 8);
-
-          // Crate cross braces
-          ctx.strokeStyle = '#78350f';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(px + 4, py + 4);
-          ctx.lineTo(px + tileSize - 4, py + tileSize - 4);
-          ctx.moveTo(px + tileSize - 4, py + 4);
-          ctx.lineTo(px + 4, py + tileSize - 4);
-          ctx.stroke();
-
-          // Border highlight
-          ctx.strokeStyle = '#d97706';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(px + 3, py + 3, tileSize - 6, tileSize - 6);
-        }
-      }
+    // 2. Draw Coin Drops (PvE)
+    if (snapshot.coinsDropped && snapshot.coinsDropped.length > 0) {
+      tilemapManager.drawCoinDrops(ctx, snapshot.coinsDropped);
     }
 
-    // 2. Draw Power-up Items
+    // 3. Draw Power-up Items
     const now = Date.now();
     for (const item of snapshot.powerUps) {
       const px = item.x * tileSize + tileSize / 2;
@@ -153,7 +106,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       ctx.restore();
     }
 
-    // 3. Draw Bombs
+    // 4. Draw Bombs
     for (const bomb of snapshot.bombs) {
       const px = bomb.x * tileSize + tileSize / 2;
       const py = bomb.y * tileSize + tileSize / 2;
@@ -175,11 +128,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       // Bomb sphere
       ctx.beginPath();
       ctx.arc(0, 0, tileSize * 0.32 * pulseRatio, 0, Math.PI * 2);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = bomb.isFrozen ? '#0284c7' : '#0f172a';
       ctx.fill();
 
-      // Warning color rim
-      ctx.strokeStyle = remainingMs < 700 ? '#ef4444' : '#f59e0b';
+      // Warning color rim or frost glow
+      ctx.strokeStyle = bomb.isFrozen
+        ? '#38bdf8'
+        : remainingMs < 700
+          ? '#ef4444'
+          : '#f59e0b';
       ctx.lineWidth = 3;
       ctx.stroke();
 
@@ -188,21 +145,23 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       ctx.fillRect(-4, -tileSize * 0.35 * pulseRatio, 8, 4);
 
       // Sparking fuse
-      const sparkX = 4 + (Math.random() - 0.5) * 4;
-      const sparkY = -tileSize * 0.42 * pulseRatio + (Math.random() - 0.5) * 4;
-      ctx.fillStyle = '#f97316';
-      ctx.beginPath();
-      ctx.arc(sparkX, sparkY, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fef08a';
-      ctx.beginPath();
-      ctx.arc(sparkX, sparkY, 1.5, 0, Math.PI * 2);
-      ctx.fill();
+      if (!bomb.isFrozen) {
+        const sparkX = 4 + (Math.random() - 0.5) * 4;
+        const sparkY = -tileSize * 0.42 * pulseRatio + (Math.random() - 0.5) * 4;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sparkX, sparkY, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
     }
 
-    // 4. Draw Explosions
+    // 5. Draw Explosions
     for (const cell of snapshot.explosions) {
       const px = cell.x * tileSize;
       const py = cell.y * tileSize;
@@ -228,7 +187,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       ctx.fillRect(px + tileSize / 2 - 2, py + tileSize / 2 - 2, 4, 4);
     }
 
-    // 5. Draw Players
+    // 6. Draw Minions / Monsters
+    if (snapshot.monsters && snapshot.monsters.length > 0) {
+      tilemapManager.drawMonsters(ctx, snapshot.monsters);
+    }
+
+    // 7. Draw Boss
+    if (snapshot.boss) {
+      tilemapManager.drawBoss(ctx, snapshot.boss);
+    }
+
+    // 8. Draw Players
     for (const player of Object.values(snapshot.players)) {
       if (!player.isAlive) continue;
 
@@ -236,14 +205,39 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       const py = player.y * tileSize + tileSize / 2;
       const isMe = player.id === currentUserId;
 
+      const terrain = tilemapManager.getTerrainEffect(player.x, player.y, snapshot.map);
+
       ctx.save();
       ctx.translate(px, py);
+
+      // Hiệu ứng Bụi Cây (Village): Mờ nhân vật đi khi ẩn nấp
+      if (terrain.isInBush) {
+        ctx.globalAlpha = 0.35;
+      }
 
       // Ground shadow
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath();
       ctx.ellipse(0, tileSize * 0.28, tileSize * 0.3, tileSize * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Hiệu ứng Cát Lầy (Desert): vệt kéo cát dưới chân
+      if (terrain.isInQuicksand) {
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.ellipse(0, tileSize * 0.22, tileSize * 0.25, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hiệu ứng Băng Giá (Ice): tia sáng trượt lấp lánh
+      if (terrain.isOnIce) {
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-tileSize * 0.2, tileSize * 0.25);
+        ctx.lineTo(tileSize * 0.2, tileSize * 0.25);
+        ctx.stroke();
+      }
 
       // Protective shield bubble
       if (player.hasShield) {
@@ -285,6 +279,32 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       ctx.fillRect(vx - 5, vy - 3, 3, 3);
       ctx.fillRect(vx + 2, vy - 3, 3, 3);
 
+      // Hiệu ứng Đóng Băng (Frozen status)
+      if (player.isFrozen) {
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.fillRect(-tileSize * 0.35, -tileSize * 0.35, tileSize * 0.7, tileSize * 0.7);
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.strokeRect(-tileSize * 0.35, -tileSize * 0.35, tileSize * 0.7, tileSize * 0.7);
+      }
+
+      // Hiệu ứng Choáng (Stunned status)
+      if (player.isStunned) {
+        ctx.font = '14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💫', 0, -tileSize * 0.55);
+      }
+
+      // Thanh máu Mini trên đầu người chơi (trong chế độ PvE)
+      if (snapshot.gameMode === 'PVE' || (player.maxHp && player.maxHp > 0)) {
+        const hpPercent = Math.max(0, (player.hp ?? player.currentHp ?? 100) / (player.maxHp || 100));
+        const barW = 32;
+        const barH = 4;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+        ctx.fillRect(-barW / 2, -tileSize * 0.48, barW, barH);
+        ctx.fillStyle = hpPercent > 0.4 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(-barW / 2, -tileSize * 0.48, barW * hpPercent, barH);
+      }
+
       // Name Tag & Target Indicator
       ctx.font = 'bold 11px system-ui';
       ctx.textAlign = 'center';
@@ -292,12 +312,25 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       ctx.shadowColor = '#000000';
       ctx.shadowBlur = 4;
       ctx.fillText(
-        (player.id.startsWith('bot_') ? '🤖 ' : '') + player.name + (isMe ? ' (Bạn)' : ''),
+        (player.id.startsWith('bot_') ? '🤖 ' : '') +
+          player.name +
+          (isMe ? ' (Bạn)' : '') +
+          (terrain.isInBush ? ' 🍃' : ''),
         0,
-        -tileSize * 0.42,
+        -tileSize * 0.55 - (snapshot.gameMode === 'PVE' ? 6 : 0),
       );
 
       ctx.restore();
+    }
+
+    // 9. Nuclear Bomb Warning Circle (Void Overlord)
+    if (snapshot.nuclearWarning) {
+      tilemapManager.drawNuclearWarning(ctx, snapshot.nuclearWarning);
+    }
+
+    // 10. Sandstorm Weather Overlay (Desert Serpent)
+    if (snapshot.sandstormActive) {
+      tilemapManager.drawSandstormOverlay(ctx, width, height);
     }
 
     ctx.restore();

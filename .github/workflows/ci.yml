@@ -39,3 +39,6 @@ jobs:
 
       - name: Build Astro Landing
         run: pnpm --filter @bombarena/landing run build
+
+      - name: Run Automated Verification Tests
+        run: pnpm test

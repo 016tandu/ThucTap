@@ -1,9 +1,18 @@
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'NONE';
 
+export type GameMode = 'PVP' | 'PVE';
+
+export type BiomeType = 'VILLAGE' | 'DESERT' | 'ICE';
+
+export type PvEPhase = 'WAVE_ACTIVE' | 'WAVE_COMPLETED' | 'SHOP_PHASE' | 'WAVE_PREPARE';
+
 export enum TileType {
   EMPTY = 0,
   HARD_WALL = 1,
   SOFT_BOX = 2,
+  BUSH = 3,       // Làng Mạc (Village): Cho phép nhân vật ẩn nấp / mờ đi
+  QUICKSAND = 4,  // Sa Mạc (Desert): Giảm 20% tốc độ di chuyển
+  ICE_SLIDE = 5,  // Băng Giá (Ice): Quán tính trượt thêm khi thả phím
 }
 
 export enum PowerUpType {
@@ -11,6 +20,15 @@ export enum PowerUpType {
   FIRE_UP = 'FIRE_UP',
   SPEED_UP = 'SPEED_UP',
   SHIELD = 'SHIELD',
+}
+
+export interface PlayerStats {
+  hp: number;
+  maxHp: number;
+  defense: number; // Tỉ lệ giảm sát thương (%)
+  cdr: number;     // Giảm hồi chiêu (%)
+  luck: number;    // Tỉ lệ rớt xu / rương (%)
+  coins: number;   // Tiền vàng tích lũy
 }
 
 export interface PlayerInputPayload {
@@ -33,6 +51,23 @@ export interface PlayerState {
   bombRange: number;
   speed: number;
   hasShield: boolean;
+
+  // Extended Stats (PvE & RPG stats)
+  hp: number;
+  currentHp: number;
+  maxHp: number;
+  defense: number;
+  cdr: number;
+  luck: number;
+  coins: number;
+
+  // Status effects
+  isStunned?: boolean;
+  stunExpiresAt?: number;
+  isInBush?: boolean;
+  isFrozen?: boolean;
+  freezeExpiresAt?: number;
+  slideVelocity?: { dx: number; dy: number };
 }
 
 export interface BombState {
@@ -43,6 +78,7 @@ export interface BombState {
   range: number;
   plantedAt: number; // timestamp
   explodeAt: number;
+  isFrozen?: boolean; // Frozen bomb by Frost Golem
 }
 
 export interface ExplosionCell {
@@ -58,9 +94,90 @@ export interface PowerUpItem {
   type: PowerUpType;
 }
 
+export interface CoinDrop {
+  id: string;
+  x: number;
+  y: number;
+  amount: number;
+}
+
+export type MonsterType = 'MELEE' | 'RANGED' | 'SPEED' | 'KAMIKAZE' | 'TANK' | 'ELITE';
+
+export interface MonsterEntity {
+  id: string;
+  type: MonsterType;
+  name: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  isAlive: boolean;
+  damage: number;
+  attackCooldown: number;
+  lastAttackAt: number;
+  direction: Direction;
+}
+
+export type BossType =
+  | 'FOREST_KING'
+  | 'DESERT_SERPENT'
+  | 'FROST_GOLEM'
+  | 'INFERNO_TITAN'
+  | 'VOID_OVERLORD';
+
+export interface BossSkill {
+  id: string;
+  name: string;
+  cooldownMs: number;
+  lastUsedAt: number;
+}
+
+export interface BossEntity {
+  id: string;
+  type: BossType;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  hp: number;
+  maxHp: number;
+  defense: number;
+  speed: number;
+  isAlive: boolean;
+  state: 'IDLE' | 'CHASE' | 'ATTACK' | 'SKILL' | 'STUNNED';
+  currentSkill?: string | null;
+  skills: BossSkill[];
+  rageMode?: boolean;
+}
+
+export interface WaveConfig {
+  waveNumber: number;
+  biome: BiomeType;
+  totalMonsters: number;
+  monstersToSpawn: { type: MonsterType; count: number }[];
+  boss?: BossType;
+  spawnIntervalMs: number;
+}
+
+export interface ShopItem {
+  id: string;
+  name: string;
+  description: string;
+  cost: number;
+  icon: string;
+  effect: {
+    type: 'HEAL' | 'MAX_HP' | 'DEFENSE' | 'SPEED' | 'BOMB_SPEED' | 'CDR';
+    value: number;
+  };
+}
+
 export interface GameSnapshot {
   tick: number;
   timestamp: number;
+  gameMode?: GameMode;
+  biome?: BiomeType;
   map: number[][]; // 2D array of TileType
   players: Record<string, PlayerState>;
   bombs: BombState[];
@@ -69,6 +186,16 @@ export interface GameSnapshot {
   timeRemainingSec: number;
   isGameOver: boolean;
   winnerId: string | null;
+
+  // PvE fields
+  wave?: number;
+  pvePhase?: PvEPhase;
+  shopCountdown?: number;
+  boss?: BossEntity | null;
+  monsters?: MonsterEntity[];
+  coinsDropped?: CoinDrop[];
+  sandstormActive?: boolean;
+  nuclearWarning?: { x: number; y: number; radius: number; explodeAt: number } | null;
 }
 
 export interface RoomParticipant {
@@ -92,8 +219,9 @@ export interface RoomInfo {
   currentPlayers: number;
   status: 'WAITING' | 'PLAYING' | 'ENDED';
   participants: RoomParticipant[];
-  /** Difficulty for AI bots in this room */
   botDifficulty?: BotDifficulty;
+  gameMode?: GameMode;
+  biome?: BiomeType;
 }
 
 export interface ChatMessage {

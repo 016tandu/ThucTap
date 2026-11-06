@@ -9,7 +9,8 @@
     "dev:client": "pnpm --filter @bombarena/client run dev",
     "dev:landing": "pnpm --filter @bombarena/landing run dev",
     "build": "pnpm -r run build",
-    "lint": "pnpm -r run lint"
+    "lint": "pnpm -r run lint",
+    "test": "node test-verification.mjs"
   },
   "devDependencies": {
     "prettier": "^3.4.2",

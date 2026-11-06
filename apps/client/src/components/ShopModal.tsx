@@ -1,0 +1,127 @@
+import React from 'react';
+import type { PlayerState, ShopItem } from '@bombarena/shared';
+
+const CLIENT_SHOP_ITEMS: ShopItem[] = [
+  {
+    id: 'heal_50',
+    name: 'Hồi Máu Cấp Tốc ❤️',
+    description: 'Hồi phục ngay 50 Điểm Máu (HP)',
+    cost: 30,
+    icon: '🧪',
+    effect: { type: 'HEAL', value: 50 },
+  },
+  {
+    id: 'max_hp_20',
+    name: 'Tăng Máu Tối Đa 💖',
+    description: 'Tăng vĩnh viễn +20 Max HP',
+    cost: 50,
+    icon: '❤️‍🔥',
+    effect: { type: 'MAX_HP', value: 20 },
+  },
+  {
+    id: 'armor_alloy',
+    name: 'Giáp Hợp Kim 🛡️',
+    description: 'Tăng +5% Kháng Sát Thương (Defense)',
+    cost: 40,
+    icon: '🛡️',
+    effect: { type: 'DEFENSE', value: 5 },
+  },
+  {
+    id: 'speed_boots',
+    name: 'Giày Băng Đồng 👟',
+    description: 'Tăng +1 Tốc Độ Di Chuyển',
+    cost: 35,
+    icon: '⚡',
+    effect: { type: 'SPEED', value: 1 },
+  },
+  {
+    id: 'fast_fuse',
+    name: 'Kíp Nổ Nhanh 💣',
+    description: 'Giảm -10% Thời Gian Đếm Ngược Nổ Bom',
+    cost: 45,
+    icon: '⏱️',
+    effect: { type: 'BOMB_SPEED', value: 10 },
+  },
+  {
+    id: 'cdr_tonic',
+    name: 'Thuốc Bổ Trợ ⏳',
+    description: 'Tăng +10% Giảm Thời Gian Hồi Chiêu (CDR)',
+    cost: 50,
+    icon: '🔮',
+    effect: { type: 'CDR', value: 10 },
+  },
+];
+
+interface ShopModalProps {
+  countdown: number;
+  player: PlayerState | undefined;
+  onBuyItem: (itemId: string) => void;
+  onClose?: () => void;
+}
+
+export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyItem }) => {
+  const coins = player?.coins ?? 0;
+
+  return (
+    <div className="shop-modal-backdrop">
+      <div className="shop-modal-card">
+        {/* Header */}
+        <div className="shop-modal-header">
+          <div className="shop-title-group">
+            <span className="shop-icon">🛒</span>
+            <div>
+              <h3>CỬA HÀNG CHIẾN BINH (INTER-WAVE SHOP)</h3>
+              <p className="shop-subtitle">Nâng cấp trang bị & phục hồi trước khi Wave tiếp theo bắt đầu</p>
+            </div>
+          </div>
+          <div className="shop-header-badges">
+            <div className="shop-coin-badge">
+              <span className="coin-icon">💰</span>
+              <span className="coin-amount">{coins} Xu</span>
+            </div>
+            <div className="shop-timer-badge">
+              ⏳ <span>{countdown}s</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Player Stats preview */}
+        {player && (
+          <div className="shop-player-stats-bar">
+            <span>❤️ Máu: {player.hp ?? player.currentHp ?? 100}/{player.maxHp || 100}</span>
+            <span>🛡️ Giáp: {player.defense || 0}%</span>
+            <span>⚡ Tốc độ: {player.speed}</span>
+            <span>⏳ CDR: {player.cdr || 0}%</span>
+          </div>
+        )}
+
+        {/* Item Grid */}
+        <div className="shop-items-grid">
+          {CLIENT_SHOP_ITEMS.map((item) => {
+            const canAfford = coins >= item.cost;
+
+            return (
+              <div key={item.id} className={`shop-item-card ${canAfford ? 'affordable' : 'unaffordable'}`}>
+                <div className="shop-item-icon-box">{item.icon}</div>
+                <div className="shop-item-info">
+                  <h4>{item.name}</h4>
+                  <p>{item.description}</p>
+                </div>
+                <div className="shop-item-action">
+                  <span className="shop-item-price">💰 {item.cost} Xu</span>
+                  <button
+                    className={`btn btn-shop-buy ${canAfford ? 'btn-buy-active' : 'btn-buy-disabled'}`}
+                    disabled={!canAfford}
+                    onClick={() => onBuyItem(item.id)}
+                  >
+                    {canAfford ? 'Mua Ngay' : 'Thiếu Xu'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -11,14 +11,26 @@ import {
   type RoomInfo,
   type PlayerInputPayload,
   BotDifficulty,
+  type GameMode,
+  type BiomeType,
+  type PvEPhase,
+  type CoinDrop,
+  type Direction,
 } from '@bombarena/shared';
+import { PlayerEntity } from './entities/player.entity';
+import { BotEntity } from './entities/bot.entity';
+import { Monster } from './entities/monsters.entity';
+import { BaseBossEntity } from './entities/boss.entity';
+import { PvEWaveService, SHOP_ITEMS } from './pve-wave.service';
 
 interface InternalRoom {
   id: string;
   name: string;
   maxPlayers: number;
   status: 'WAITING' | 'PLAYING' | 'ENDED';
-  players: Map<string, PlayerState>;
+  gameMode: GameMode;
+  biome: BiomeType;
+  players: Map<string, PlayerEntity>;
   readyMap: Map<string, boolean>;
   hostId: string;
   botDifficulty: BotDifficulty;
@@ -30,29 +42,59 @@ interface InternalRoom {
   timeRemainingSec: number;
   gameLoopInterval?: NodeJS.Timeout;
   winnerId: string | null;
+
+  // PvE Fields
+  wave: number;
+  pvePhase: PvEPhase;
+  shopCountdown: number;
+  monsters: Monster[];
+  boss: BaseBossEntity | null;
+  coinsDropped: CoinDrop[];
+  sandstormActive: boolean;
+  sandstormExpiresAt?: number;
+  nuclearWarning: { x: number; y: number; radius: number; explodeAt: number } | null;
 }
 
 @Injectable()
 export class GameService {
   private rooms: Map<string, InternalRoom> = new Map();
 
-  createRoom(roomId: string, roomName: string, hostId: string, hostName: string): RoomInfo {
+  constructor(private readonly pveWaveService: PvEWaveService) {}
+
+  createRoom(
+    roomId: string,
+    roomName: string,
+    hostId: string,
+    hostName: string,
+    gameMode: GameMode = 'PVP',
+  ): RoomInfo {
     const room: InternalRoom = {
       id: roomId,
       name: roomName,
       maxPlayers: 4,
       status: 'WAITING',
+      gameMode,
+      biome: 'VILLAGE',
       players: new Map(),
       readyMap: new Map(),
       hostId,
       botDifficulty: BotDifficulty.EASY,
-      map: this.generateMap(),
+      map: this.generateMap('VILLAGE'),
       bombs: [],
       explosions: [],
       powerUps: [],
       tick: 0,
       timeRemainingSec: GAME_CONSTANTS.MATCH_DURATION_SEC,
       winnerId: null,
+
+      wave: 1,
+      pvePhase: 'WAVE_ACTIVE',
+      shopCountdown: 20,
+      monsters: [],
+      boss: null,
+      coinsDropped: [],
+      sandstormActive: false,
+      nuclearWarning: null,
     };
 
     this.rooms.set(roomId, room);
@@ -88,6 +130,8 @@ export class GameService {
       status: room.status,
       participants,
       botDifficulty: room.botDifficulty,
+      gameMode: room.gameMode,
+      biome: room.biome,
     };
   }
 
@@ -95,6 +139,13 @@ export class GameService {
     const room = this.rooms.get(roomId);
     if (!room || room.status !== 'WAITING') return false;
     room.botDifficulty = difficulty;
+    return true;
+  }
+
+  setRoomMode(roomId: string, mode: GameMode): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.status !== 'WAITING') return false;
+    room.gameMode = mode;
     return true;
   }
 
@@ -112,22 +163,13 @@ export class GameService {
     ];
 
     const spawn = spawnPositions[room.players.size % spawnPositions.length];
-
-    const newPlayer: PlayerState = {
-      id: playerId,
-      name: playerName || `Player ${room.players.size + 1}`,
-      avatarColor: spawn.color,
-      x: spawn.x,
-      y: spawn.y,
-      direction: 'NONE',
-      isAlive: true,
-      score: 0,
-      bombCount: 0,
-      maxBombs: 1,
-      bombRange: 1,
-      speed: GAME_CONSTANTS.DEFAULT_SPEED,
-      hasShield: false,
-    };
+    const newPlayer = new PlayerEntity(
+      playerId,
+      playerName || `Player ${room.players.size + 1}`,
+      spawn.color,
+      spawn.x,
+      spawn.y,
+    );
 
     room.players.set(playerId, newPlayer);
     room.readyMap.set(playerId, playerId === room.hostId); // Host is automatically ready
@@ -143,12 +185,19 @@ export class GameService {
     const botId = `bot_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const botNames = ['CyberBot 🤖', 'MechaBomber 👾', 'AI Destroyer 💀', 'TurboBot 🚀'];
     const botName = botNames[room.players.size % botNames.length];
-    
-    const success = this.addPlayerToRoom(roomId, botId, botName);
-    if (success) {
-      room.readyMap.set(botId, true);
-    }
-    return success;
+
+    const spawnPositions = [
+      { x: 1, y: 1, color: '#3b82f6' },
+      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: GAME_CONSTANTS.MAP_HEIGHT - 2, color: '#ef4444' },
+      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: 1, color: '#10b981' },
+      { x: 1, y: GAME_CONSTANTS.MAP_HEIGHT - 2, color: '#f59e0b' },
+    ];
+    const spawn = spawnPositions[room.players.size % spawnPositions.length];
+
+    const bot = new BotEntity(botId, botName, spawn.color, spawn.x, spawn.y);
+    room.players.set(botId, bot);
+    room.readyMap.set(botId, true);
+    return true;
   }
 
   removePlayer(playerId: string): { roomId: string | null; wasHost: boolean } {
@@ -197,13 +246,24 @@ export class GameService {
     if (!room || room.status !== 'WAITING') return false;
 
     room.status = 'PLAYING';
-    room.map = this.generateMap();
+    room.biome = 'VILLAGE';
+    room.map = this.generateMap(room.biome);
     room.bombs = [];
     room.explosions = [];
     room.powerUps = [];
     room.tick = 0;
     room.timeRemainingSec = GAME_CONSTANTS.MATCH_DURATION_SEC;
     room.winnerId = null;
+
+    // PvE initialization
+    room.wave = 1;
+    room.pvePhase = 'WAVE_ACTIVE';
+    room.shopCountdown = 20;
+    room.monsters = [];
+    room.boss = null;
+    room.coinsDropped = [];
+    room.sandstormActive = false;
+    room.nuclearWarning = null;
 
     // Reset player states & spawn locations
     const spawnPositions = [
@@ -223,6 +283,15 @@ export class GameService {
       player.maxBombs = 1;
       player.bombRange = 1;
       player.hasShield = false;
+      player.hp = player.maxHp;
+      player.currentHp = player.maxHp;
+      player.isStunned = false;
+      player.isFrozen = false;
+    }
+
+    // In PvE mode, spawn Wave 1 monsters
+    if (room.gameMode === 'PVE') {
+      this.initWave(room, 1);
     }
 
     // Emit initial snapshot immediately
@@ -247,24 +316,12 @@ export class GameService {
     const player = room.players.get(playerId);
     if (!player || !player.isAlive) return;
 
-    // Update direction and move
+    // Disable action if stunned or frozen
+    if (player.isStunned || player.isFrozen) return;
+
+    const now = Date.now();
+    const prevDirection = player.direction;
     player.direction = input.direction;
-    let targetX = player.x;
-    let targetY = player.y;
-
-    if (input.direction === 'UP') targetY -= 1;
-    if (input.direction === 'DOWN') targetY += 1;
-    if (input.direction === 'LEFT') targetX -= 1;
-    if (input.direction === 'RIGHT') targetX += 1;
-
-    // Collision check with walls, soft boxes, and bombs
-    if (this.canWalkOn(room, targetX, targetY)) {
-      player.x = targetX;
-      player.y = targetY;
-
-      // Check power-up pickup
-      this.checkPowerUpPickup(room, player);
-    }
 
     // Place Bomb
     if (input.placeBomb && player.bombCount < player.maxBombs) {
@@ -274,7 +331,9 @@ export class GameService {
       const hasBombAlready = room.bombs.some((b) => b.x === tileX && b.y === tileY);
       if (!hasBombAlready) {
         player.bombCount += 1;
-        const now = Date.now();
+        // Cooldown reduction affects bomb timer
+        const timerMs = Math.max(1200, GAME_CONSTANTS.BOMB_TIMER_MS * (1 - (player.cdr || 0) / 100));
+
         room.bombs.push({
           id: `bomb_${roomId}_${player.id}_${Date.now()}`,
           ownerId: player.id,
@@ -282,15 +341,110 @@ export class GameService {
           y: tileY,
           range: player.bombRange,
           plantedAt: now,
-          explodeAt: now + GAME_CONSTANTS.BOMB_TIMER_MS,
+          explodeAt: now + timerMs,
         });
       }
     }
+
+    if (input.direction === 'NONE') {
+      return;
+    }
+
+    // Thời gian bước đi dựa theo tốc độ: speed 4 = 180ms, speed 5 = 150ms, speed 6 = 125ms
+    const moveIntervalMs = Math.max(90, Math.round(750 / Math.max(1, player.speed)));
+    const isDirectionChange = prevDirection !== input.direction;
+    const canMoveNow = isDirectionChange || now - (player.lastMoveTime || 0) >= moveIntervalMs;
+
+    if (canMoveNow) {
+      this.attemptPlayerMove(room, player, input.direction);
+      player.lastMoveTime = now;
+    }
+  }
+
+  private attemptPlayerMove(room: InternalRoom, player: PlayerEntity, direction: Direction): boolean {
+    if (player.isStunned || player.isFrozen || direction === 'NONE') return false;
+
+    let targetX = player.x;
+    let targetY = player.y;
+
+    if (direction === 'UP') targetY -= 1;
+    if (direction === 'DOWN') targetY += 1;
+    if (direction === 'LEFT') targetX -= 1;
+    if (direction === 'RIGHT') targetX += 1;
+
+    // 1. Quicksand: 20% slow (skip move occasionally on tick)
+    const curTile = room.map[Math.round(player.y)]?.[Math.round(player.x)];
+    if (curTile === TileType.QUICKSAND && room.tick % 5 === 0) {
+      return false;
+    }
+
+    // Collision check with walls, soft boxes, and bombs
+    if (this.canWalkOn(room, targetX, targetY)) {
+      player.x = targetX;
+      player.y = targetY;
+
+      // 2. Ice Slide Tile: slides additional step if moving on ice
+      const destTile = room.map[Math.round(player.y)]?.[Math.round(player.x)];
+      if (destTile === TileType.ICE_SLIDE) {
+        let slideX = player.x;
+        let slideY = player.y;
+        if (direction === 'UP') slideY -= 1;
+        if (direction === 'DOWN') slideY += 1;
+        if (direction === 'LEFT') slideX -= 1;
+        if (direction === 'RIGHT') slideX += 1;
+
+        if (this.canWalkOn(room, slideX, slideY)) {
+          player.x = slideX;
+          player.y = slideY;
+        }
+      }
+
+      // Check Bush stealth
+      player.isInBush = destTile === TileType.BUSH;
+
+      // Check power-up pickup & coin pickup
+      this.checkPowerUpPickup(room, player);
+      this.checkCoinPickup(room, player);
+      return true;
+    }
+
+    return false;
+  }
+
+  buyShopItem(
+    roomId: string,
+    playerId: string,
+    itemId: string,
+  ): { success: boolean; message: string; updatedStats?: Partial<PlayerState> } {
+    const room = this.rooms.get(roomId);
+    if (!room) return { success: false, message: 'Phòng không tồn tại!' };
+    if (room.pvePhase !== 'SHOP_PHASE') {
+      return { success: false, message: 'Cửa hàng chỉ mở trong đợt chuyển giao Inter-Wave!' };
+    }
+
+    const player = room.players.get(playerId);
+    if (!player) return { success: false, message: 'Người chơi không hợp lệ!' };
+
+    return this.pveWaveService.processShopPurchase(player, itemId);
   }
 
   private updateRoomGameLoop(room: InternalRoom): void {
     room.tick += 1;
     const now = Date.now();
+
+    // 0. Update player status effects & continuous movement
+    for (const player of room.players.values()) {
+      player.updateStatusEffects();
+
+      // Duy trì di chuyển mượt mà khi người chơi đè giữ phím
+      if (player.isAlive && player.direction !== 'NONE' && !player.isStunned && !player.isFrozen) {
+        const moveIntervalMs = Math.max(90, Math.round(750 / Math.max(1, player.speed)));
+        if (now - (player.lastMoveTime || 0) >= moveIntervalMs) {
+          this.attemptPlayerMove(room, player, player.direction);
+          player.lastMoveTime = now;
+        }
+      }
+    }
 
     // 1. Clear expired explosions
     room.explosions = [];
@@ -308,7 +462,16 @@ export class GameService {
     }
     room.bombs = remainingBombs;
 
-    // 3. Check win condition
+    // 3. Update PvP vs PvE Loop
+    if (room.gameMode === 'PVP') {
+      this.updatePvPWinCondition(room);
+      this.updatePvPBots(room);
+    } else {
+      this.updatePvELoop(room, now);
+    }
+  }
+
+  private updatePvPWinCondition(room: InternalRoom): void {
     const alivePlayers = Array.from(room.players.values()).filter((p) => p.isAlive);
     if (room.players.size > 1 && alivePlayers.length <= 1) {
       room.status = 'ENDED';
@@ -317,42 +480,329 @@ export class GameService {
       room.status = 'ENDED';
       room.winnerId = null;
     }
+  }
 
-    // 4. Update AI Bots
+  private updatePvPBots(room: InternalRoom): void {
     const botActionInterval = {
       [BotDifficulty.EASY]: 8,
       [BotDifficulty.MEDIUM]: 4,
       [BotDifficulty.HARD]: 2,
     }[room.botDifficulty];
+
     if (room.tick % botActionInterval === 0) {
+      const enemies = Array.from(room.players.values())
+        .filter((p) => p.isAlive && !p.id.startsWith('bot_'))
+        .map((p) => ({ x: p.x, y: p.y }));
+
       for (const [pId, player] of room.players.entries()) {
-        if (pId.startsWith('bot_') && player.isAlive) {
-          this.updateBotAction(room, player);
+        if (pId.startsWith('bot_') && player.isAlive && player instanceof BotEntity) {
+          const decision = player.makeSmartDecision(
+            room.map,
+            room.bombs,
+            enemies,
+            room.tick,
+          );
+          if (decision) {
+            this.handlePlayerInput(room.id, player.id, decision);
+          }
         }
       }
     }
   }
 
-  private updateBotAction(room: InternalRoom, bot: PlayerState): void {
-    const directions: ('UP' | 'DOWN' | 'LEFT' | 'RIGHT')[] = ['UP', 'DOWN', 'LEFT', 'RIGHT'];
-    const validDirs = directions.filter((dir) => {
-      let tx = bot.x;
-      let ty = bot.y;
-      if (dir === 'UP') ty -= 1;
-      if (dir === 'DOWN') ty += 1;
-      if (dir === 'LEFT') tx -= 1;
-      if (dir === 'RIGHT') tx += 1;
-      return this.canWalkOn(room, tx, ty);
-    });
+  /**
+   * Cập nhật Tiến trình PvE: Quái vật, Boss, Inter-Wave Shop & Đếm ngược
+   */
+  private updatePvELoop(room: InternalRoom, now: number): void {
+    // Kiểm tra tất cả người chơi tử vong -> Thất bại
+    const alivePlayers = Array.from(room.players.values()).filter((p) => p.isAlive);
+    if (alivePlayers.length === 0) {
+      room.status = 'ENDED';
+      room.winnerId = null;
+      return;
+    }
 
-    if (validDirs.length > 0) {
-      const chosenDir = validDirs[Math.floor(Math.random() * validDirs.length)];
-      const shouldBomb = Math.random() < 0.12 && bot.bombCount < bot.maxBombs;
-      this.handlePlayerInput(room.id, bot.id, {
-        direction: chosenDir,
-        placeBomb: shouldBomb,
-        seq: room.tick,
-      });
+    // Xử lý Bão cát (Desert Serpent)
+    if (room.sandstormActive && room.sandstormExpiresAt && now >= room.sandstormExpiresAt) {
+      room.sandstormActive = false;
+      room.sandstormExpiresAt = undefined;
+    }
+
+    // Xử lý Bom Nguyên Tử đếm ngược (Void Overlord)
+    if (room.nuclearWarning && now >= room.nuclearWarning.explodeAt) {
+      this.triggerNuclearExplosion(room, room.nuclearWarning);
+      room.nuclearWarning = null;
+    }
+
+    // Giai đoạn 1: WAVE_ACTIVE
+    if (room.pvePhase === 'WAVE_ACTIVE') {
+      // 1. Quái thường di chuyển & tấn công
+      if (room.tick % 4 === 0) {
+        this.updateMonstersAI(room, alivePlayers, now);
+      }
+
+      // 2. Boss State Machine & Kỹ năng
+      if (room.boss && room.boss.isAlive) {
+        this.updateBossAI(room, alivePlayers, now);
+      }
+
+      // 3. Kiểm tra quét sạch Wave
+      const monstersLeft = room.monsters.filter((m) => m.isAlive).length;
+      const bossAlive = room.boss ? room.boss.isAlive : false;
+
+      if (monstersLeft === 0 && !bossAlive) {
+        if (room.wave >= 20) {
+          // Hoàn thành Wave 20 -> CHIẾN THẮNG TRÒ CHƠI!
+          room.status = 'ENDED';
+          room.winnerId = alivePlayers[0]?.id || null;
+          return;
+        }
+
+        // Chuyển sang WAVE_COMPLETED -> SHOP_PHASE
+        room.pvePhase = 'SHOP_PHASE';
+        room.shopCountdown = 20;
+      }
+    }
+
+    // Giai đoạn 2: SHOP_PHASE (Đếm ngược 20s giữa các Wave)
+    else if (room.pvePhase === 'SHOP_PHASE') {
+      if (room.tick % GAME_CONSTANTS.TICK_RATE_HZ === 0) {
+        room.shopCountdown = Math.max(0, room.shopCountdown - 1);
+        if (room.shopCountdown === 0) {
+          // Bắt đầu Wave tiếp theo
+          room.pvePhase = 'WAVE_PREPARE';
+          setTimeout(() => {
+            if (room.status === 'PLAYING') {
+              this.initWave(room, room.wave + 1);
+              room.pvePhase = 'WAVE_ACTIVE';
+            }
+          }, 2000);
+        }
+      }
+    }
+  }
+
+  private initWave(room: InternalRoom, waveNumber: number): void {
+    room.wave = waveNumber;
+    const config = this.pveWaveService.getWaveConfig(waveNumber);
+    room.biome = config.biome;
+
+    // Sinh bản đồ mới theo Biome tương ứng
+    room.map = this.generateMap(config.biome);
+    room.bombs = [];
+    room.explosions = [];
+
+    // Tìm các vị trí trống trên bản đồ
+    const emptyPositions: { x: number; y: number }[] = [];
+    for (let y = 3; y < GAME_CONSTANTS.MAP_HEIGHT - 3; y++) {
+      for (let x = 3; x < GAME_CONSTANTS.MAP_WIDTH - 3; x++) {
+        if (room.map[y][x] === TileType.EMPTY) {
+          emptyPositions.push({ x, y });
+        }
+      }
+    }
+
+    // Sinh quái vật
+    room.monsters = this.pveWaveService.spawnMonstersForWave(config, emptyPositions);
+
+    // Sinh Boss nếu có
+    if (config.boss) {
+      room.boss = this.pveWaveService.spawnBossForWave(
+        config.boss,
+        Math.floor(GAME_CONSTANTS.MAP_WIDTH / 2),
+        Math.floor(GAME_CONSTANTS.MAP_HEIGHT / 2),
+      );
+    } else {
+      room.boss = null;
+    }
+  }
+
+  private updateMonstersAI(
+    room: InternalRoom,
+    alivePlayers: PlayerEntity[],
+    now: number,
+  ): void {
+    for (const m of room.monsters) {
+      if (!m.isAlive) continue;
+
+      // Tìm người chơi gần nhất không ẩn nấp trong bụi cây (hoặc gần nhất tổng thể)
+      let target = alivePlayers.find((p) => !p.isInBush);
+      if (!target && alivePlayers.length > 0) target = alivePlayers[0];
+      if (!target) continue;
+
+      const dist = Math.hypot(target.x - m.x, target.y - m.y);
+
+      // Kamikaze phát nổ nếu lại gần
+      if (m.type === 'KAMIKAZE' && dist <= 1.4) {
+        m.isAlive = false;
+        target.takeDamage(m.damage, false);
+        room.explosions.push({ x: Math.round(m.x), y: Math.round(m.y), isCenter: true });
+        continue;
+      }
+
+      // Tấn công người chơi nếu đứng cạnh
+      if (dist <= 1.2 && now - m.lastAttackAt >= m.attackCooldown) {
+        m.lastAttackAt = now;
+        target.takeDamage(m.damage, false);
+        continue;
+      }
+
+      // Di chuyển từng bước lại gần người chơi
+      const dx = target.x - m.x;
+      const dy = target.y - m.y;
+      let nextX = m.x;
+      let nextY = m.y;
+
+      if (Math.abs(dx) > Math.abs(dy)) {
+        nextX += dx > 0 ? 1 : -1;
+      } else {
+        nextY += dy > 0 ? 1 : -1;
+      }
+
+      if (this.canWalkOn(room, nextX, nextY)) {
+        m.x = nextX;
+        m.y = nextY;
+      }
+    }
+  }
+
+  private updateBossAI(
+    room: InternalRoom,
+    alivePlayers: PlayerEntity[],
+    now: number,
+  ): void {
+    const boss = room.boss;
+    if (!boss || !boss.isAlive) return;
+
+    // Boss di chuyển tuần tự
+    if (room.tick % 5 === 0) {
+      const target = alivePlayers[0];
+      if (target) {
+        const dx = target.x - boss.x;
+        const dy = target.y - boss.y;
+        let stepX = boss.x;
+        let stepY = boss.y;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          stepX += dx > 0 ? 1 : -1;
+        } else {
+          stepY += dy > 0 ? 1 : -1;
+        }
+        if (this.canWalkOn(room, stepX, stepY)) {
+          boss.x = stepX;
+          boss.y = stepY;
+        }
+      }
+    }
+
+    // Thực thi State Machine & Kỹ năng
+    const skillResult = boss.updateBossStateMachine(now, alivePlayers);
+    if (!skillResult) return;
+
+    const { action, payload } = skillResult;
+    const p = payload as Record<string, unknown> | undefined;
+
+    switch (action) {
+      case 'SPAWN_MINIONS': {
+        const count = (p?.count as number) || 3;
+        for (let i = 0; i < count; i++) {
+          const spawnX = Math.min(GAME_CONSTANTS.MAP_WIDTH - 2, Math.max(1, Math.round(boss.x + (i - 1))));
+          const spawnY = Math.min(GAME_CONSTANTS.MAP_HEIGHT - 2, Math.max(1, Math.round(boss.y + 1)));
+          room.monsters.push(new Monster(`boss_minion_${Date.now()}_${i}`, 'MELEE', spawnX, spawnY));
+        }
+        break;
+      }
+      case 'STUN_PLAYERS': {
+        const pIds = (p?.playerIds as string[]) || [];
+        const dur = (p?.durationMs as number) || 1500;
+        for (const pid of pIds) {
+          const target = room.players.get(pid);
+          if (target) target.applyStun(dur);
+        }
+        break;
+      }
+      case 'TRIGGER_SANDSTORM': {
+        room.sandstormActive = true;
+        room.sandstormExpiresAt = now + ((p?.durationMs as number) || 5000);
+        break;
+      }
+      case 'DASH': {
+        boss.x = (p?.targetX as number) || boss.x;
+        boss.y = (p?.targetY as number) || boss.y;
+        break;
+      }
+      case 'FREEZE_NEARBY_BOMBS': {
+        const rad = (p?.radius as number) || 5;
+        const delay = (p?.delayAddedMs as number) || 3000;
+        for (const bomb of room.bombs) {
+          if (Math.hypot(bomb.x - boss.x, bomb.y - boss.y) <= rad) {
+            bomb.isFrozen = true;
+            bomb.explodeAt += delay;
+          }
+        }
+        break;
+      }
+      case 'FREEZE_PLAYER': {
+        const pid = p?.targetPlayerId as string | undefined;
+        if (pid) {
+          const target = room.players.get(pid);
+          if (target) target.applyFreeze((p?.durationMs as number) || 2000);
+        }
+        break;
+      }
+      case 'INFERNO_SPECIAL': {
+        // Phun lửa 5x5
+        const cx = Math.round(boss.x);
+        const cy = Math.round(boss.y);
+        for (let i = -2; i <= 2; i++) {
+          room.explosions.push({ x: cx + i, y: cy, isCenter: false });
+          room.explosions.push({ x: cx, y: cy + i, isCenter: false });
+        }
+        // Gây sát thương người chơi đứng trong vùng lửa
+        for (const player of alivePlayers) {
+          if (Math.abs(player.x - cx) <= 2 && Math.abs(player.y - cy) <= 2) {
+            player.takeDamage(40, false);
+          }
+        }
+        break;
+      }
+      case 'TELEPORT_TO_PLAYER': {
+        boss.x = (p?.targetX as number) || boss.x;
+        boss.y = (p?.targetY as number) || boss.y;
+        break;
+      }
+      case 'TRIGGER_NUCLEAR_WARNING': {
+        room.nuclearWarning = {
+          x: Math.round(boss.x),
+          y: Math.round(boss.y),
+          radius: (p?.radius as number) || 6,
+          explodeAt: now + ((p?.warningMs as number) || 4000),
+        };
+        break;
+      }
+    }
+  }
+
+  private triggerNuclearExplosion(
+    room: InternalRoom,
+    warning: { x: number; y: number; radius: number },
+  ): void {
+    for (let dy = -warning.radius; dy <= warning.radius; dy++) {
+      for (let dx = -warning.radius; dx <= warning.radius; dx++) {
+        if (Math.hypot(dx, dy) <= warning.radius) {
+          const nx = warning.x + dx;
+          const ny = warning.y + dy;
+          if (nx >= 0 && nx < GAME_CONSTANTS.MAP_WIDTH && ny >= 0 && ny < GAME_CONSTANTS.MAP_HEIGHT) {
+            room.explosions.push({ x: nx, y: ny, isCenter: dx === 0 && dy === 0 });
+          }
+        }
+      }
+    }
+
+    // Sát thương cực lớn cho toàn bộ người chơi trong phạm vi
+    for (const player of room.players.values()) {
+      if (player.isAlive && Math.hypot(player.x - warning.x, player.y - warning.y) <= warning.radius) {
+        player.takeDamage(85, false);
+      }
     }
   }
 
@@ -377,30 +827,53 @@ export class GameService {
 
         const tile = room.map[cy][cx];
         if (tile === TileType.HARD_WALL) {
-          break; // Blocked by hard wall
+          break;
         }
 
         cells.push({ x: cx, y: cy, isCenter: false });
 
         if (tile === TileType.SOFT_BOX) {
-          // Destroy soft box & chance to spawn power-up
           room.map[cy][cx] = TileType.EMPTY;
           this.maybeSpawnPowerUp(room, cx, cy);
-          break; // Explosion stops at the destroyed box
+          break;
         }
       }
     }
 
     room.explosions.push(...cells);
 
-    // Check damage to players
+    // 1. Sát thương lên người chơi
     for (const cell of cells) {
       for (const player of room.players.values()) {
         if (player.isAlive && Math.round(player.x) === cell.x && Math.round(player.y) === cell.y) {
-          if (player.hasShield) {
-            player.hasShield = false;
-          } else {
-            player.isAlive = false;
+          player.takeDamage(50, room.gameMode === 'PVP');
+        }
+      }
+
+      // 2. Sát thương lên quái thường (PvE)
+      for (const m of room.monsters) {
+        if (m.isAlive && Math.round(m.x) === cell.x && Math.round(m.y) === cell.y) {
+          const survived = m.takeDamage(50);
+          if (!survived) {
+            // Rớt Xu khi quái chết
+            const bombOwner = room.players.get(bomb.ownerId);
+            const luck = bombOwner ? bombOwner.luck : 10;
+            room.coinsDropped.push(...m.generateDrops(luck));
+          }
+        }
+      }
+
+      // 3. Sát thương lên Boss (PvE)
+      if (room.boss && room.boss.isAlive) {
+        if (
+          cell.x >= Math.floor(room.boss.x) &&
+          cell.x < Math.floor(room.boss.x) + room.boss.width &&
+          cell.y >= Math.floor(room.boss.y) &&
+          cell.y < Math.floor(room.boss.y) + room.boss.height
+        ) {
+          const survived = room.boss.takeDamage(40, false);
+          if (!survived) {
+            room.coinsDropped.push(...room.boss.generateBossDrops());
           }
         }
       }
@@ -420,7 +893,7 @@ export class GameService {
     }
   }
 
-  private checkPowerUpPickup(room: InternalRoom, player: PlayerState): void {
+  private checkPowerUpPickup(room: InternalRoom, player: PlayerEntity): void {
     const px = Math.round(player.x);
     const py = Math.round(player.y);
 
@@ -437,18 +910,36 @@ export class GameService {
     });
   }
 
+  private checkCoinPickup(room: InternalRoom, player: PlayerEntity): void {
+    const px = Math.round(player.x);
+    const py = Math.round(player.y);
+
+    room.coinsDropped = room.coinsDropped.filter((coin) => {
+      if (coin.x === px && coin.y === py) {
+        player.addCoins(coin.amount);
+        player.score += coin.amount * 2;
+        return false;
+      }
+      return true;
+    });
+  }
+
   private canWalkOn(room: InternalRoom, x: number, y: number): boolean {
     if (x < 0 || x >= GAME_CONSTANTS.MAP_WIDTH || y < 0 || y >= GAME_CONSTANTS.MAP_HEIGHT) {
       return false;
     }
     const tile = room.map[y][x];
-    if (tile !== TileType.EMPTY) return false;
+    // Không thể đi xuyên qua tường cứng và thùng gỗ
+    if (tile === TileType.HARD_WALL || tile === TileType.SOFT_BOX) return false;
 
-    // Cannot walk through active bombs
+    // Không thể đi xuyên qua bom
     return !room.bombs.some((b) => b.x === x && b.y === y);
   }
 
-  private generateMap(): number[][] {
+  /**
+   * Sinh bản đồ dựa theo Biome (Village, Desert, Ice)
+   */
+  private generateMap(biome: BiomeType = 'VILLAGE'): number[][] {
     const width = GAME_CONSTANTS.MAP_WIDTH;
     const height = GAME_CONSTANTS.MAP_HEIGHT;
     const map: number[][] = [];
@@ -473,9 +964,18 @@ export class GameService {
         ) {
           row.push(TileType.EMPTY);
         }
-        // Random destructible soft boxes
+        // Địa hình đặc thù theo Biome
         else {
-          row.push(Math.random() < 0.65 ? TileType.SOFT_BOX : TileType.EMPTY);
+          const rand = Math.random();
+          if (rand < 0.12) {
+            if (biome === 'VILLAGE') row.push(TileType.BUSH); // Bụi cây
+            else if (biome === 'DESERT') row.push(TileType.QUICKSAND); // Cát lầy
+            else row.push(TileType.ICE_SLIDE); // Mặt băng trượt
+          } else if (rand < 0.65) {
+            row.push(TileType.SOFT_BOX);
+          } else {
+            row.push(TileType.EMPTY);
+          }
         }
       }
       map.push(row);
@@ -486,12 +986,14 @@ export class GameService {
   private createSnapshot(room: InternalRoom): GameSnapshot {
     const playersObj: Record<string, PlayerState> = {};
     for (const [id, player] of room.players.entries()) {
-      playersObj[id] = { ...player };
+      playersObj[id] = player.toJSON();
     }
 
     return {
       tick: room.tick,
       timestamp: Date.now(),
+      gameMode: room.gameMode,
+      biome: room.biome,
       map: room.map,
       players: playersObj,
       bombs: [...room.bombs],
@@ -500,6 +1002,15 @@ export class GameService {
       timeRemainingSec: room.timeRemainingSec,
       isGameOver: room.status === 'ENDED',
       winnerId: room.winnerId,
+
+      wave: room.wave,
+      pvePhase: room.pvePhase,
+      shopCountdown: room.shopCountdown,
+      boss: room.boss ? room.boss.toBossJSON() : null,
+      monsters: room.monsters.map((m) => m.toJSON()),
+      coinsDropped: [...room.coinsDropped],
+      sandstormActive: room.sandstormActive,
+      nuclearWarning: room.nuclearWarning,
     };
   }
 }

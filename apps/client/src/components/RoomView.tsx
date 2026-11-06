@@ -12,6 +12,8 @@ interface RoomViewProps {
   onLeaveRoom: () => void;
   /** Host changes bot difficulty */
   onSetDifficulty: (difficulty: BotDifficulty) => void;
+  /** Host changes game mode */
+  onSetMode?: (mode: 'PVP' | 'PVE') => void;
 }
 
 export const RoomView: React.FC<RoomViewProps> = ({
@@ -21,6 +23,7 @@ export const RoomView: React.FC<RoomViewProps> = ({
   onToggleReady,
   onAddBot,
   onSetDifficulty,
+  onSetMode,
   onStartGame,
   onSendMessage,
   onLeaveRoom,
@@ -66,15 +69,28 @@ export const RoomView: React.FC<RoomViewProps> = ({
             <h3>Danh sách chiến binh ({room.participants.length}/{room.maxPlayers})</h3>
             {isHost && (
               <>
-                <select
-                  value={room.botDifficulty ?? BotDifficulty.EASY}
-                  onChange={(event) => handleDifficultyChange(event.currentTarget.value)}
-                  className="difficulty-select"
-                >
-                  <option value={BotDifficulty.EASY}>Easy</option>
-                  <option value={BotDifficulty.MEDIUM}>Medium</option>
-                  <option value={BotDifficulty.HARD}>Hard</option>
-                </select>
+                {onSetMode && (
+                  <select
+                    value={room.gameMode ?? 'PVP'}
+                    onChange={(e) => onSetMode(e.target.value as 'PVP' | 'PVE')}
+                    className="difficulty-select mode-select"
+                    title="Chọn chế độ chơi"
+                  >
+                    <option value="PVP">⚔️ PvP Battle</option>
+                    <option value="PVE">🛡️ PvE Co-Op (20 Waves)</option>
+                  </select>
+                )}
+                {(!room.gameMode || room.gameMode === 'PVP') && (
+                  <select
+                    value={room.botDifficulty ?? BotDifficulty.EASY}
+                    onChange={(event) => handleDifficultyChange(event.currentTarget.value)}
+                    className="difficulty-select"
+                  >
+                    <option value={BotDifficulty.EASY}>Easy</option>
+                    <option value={BotDifficulty.MEDIUM}>Medium</option>
+                    <option value={BotDifficulty.HARD}>Hard</option>
+                  </select>
+                )}
                 {canAddBot && (
                   <button className="btn btn-bot" onClick={onAddBot} title="Thêm bot máy để thử nghiệm ngay">
                     🤖 Thêm Bot AI
