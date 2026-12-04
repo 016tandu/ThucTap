@@ -24,6 +24,7 @@ export const WS_EVENTS = {
   // Tiến trình trận đấu (Game Play)
   GAME: {
     START: 'game:start',
+    RETURN_TO_ROOM: 'game:return-to-room',
     PLAYER_INPUT: 'game:player-input',
     STATE_SNAPSHOT: 'game:state-snapshot',
     BOMB_PLACED: 'game:bomb-placed',

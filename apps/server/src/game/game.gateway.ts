@@ -134,7 +134,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage(WS_EVENTS.GAME.START)
   handleStartGame(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
     const room = this.gameService.getRoom(payload.roomId);
-    if (!room) return;
+    if (!room?.players.has(client.id)) return;
 
     const isHost = room.hostId === client.id;
     const allReady = this.gameService.canStartGame(payload.roomId);
@@ -154,6 +154,14 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
       this.server.to(payload.roomId).emit(WS_EVENTS.GAME.START, { success: true });
       this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
     }
+  }
+
+  @SubscribeMessage(WS_EVENTS.GAME.RETURN_TO_ROOM)
+  handleReturnToRoom(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
+    if (!this.gameService.returnToWaiting(payload.roomId, client.id)) return;
+
+    this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(payload.roomId));
+    this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
   }
 
   @SubscribeMessage(WS_EVENTS.GAME.PLAYER_INPUT)

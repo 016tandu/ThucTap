@@ -14,6 +14,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
   const winner = snapshot.winnerId ? snapshot.players[snapshot.winnerId] : null;
   const isPvE = snapshot.gameMode === 'PVE';
   const boss = snapshot.boss;
+  const minutes = Math.floor(snapshot.timeRemainingSec / 60);
+  const seconds = String(snapshot.timeRemainingSec % 60).padStart(2, '0');
 
   return (
     <div className="game-hud-overlay">
@@ -43,6 +45,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
 
       {/* 2. Top Bar: Player Stats & PvE Wave Tracker */}
       <div className="hud-topbar">
+        {!isPvE && (
+          <div className="stat-item">
+            <span className="stat-label">Thời gian</span>
+            <span className="stat-val match-clock">{minutes}:{seconds}</span>
+          </div>
+        )}
         {/* PvE Wave & Biome Banner */}
         {isPvE && (
           <div className="hud-pve-banner">
@@ -147,11 +155,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
                 <strong style={{ color: winner.avatarColor }}>{winner.name}</strong>
               </p>
             ) : (
-              <p className="winner-announce">Hòa! Không ai sống sót!</p>
+              <p className="winner-announce">{snapshot.timeRemainingSec === 0 ? 'Hòa do hết giờ' : 'Hòa. Không còn người sống sót.'}</p>
             )}
 
             <button className="btn btn-primary" onClick={onBackToRoom}>
-              🔄 Trở về phòng chờ
+              Về phòng để chơi lại
             </button>
           </div>
         </div>

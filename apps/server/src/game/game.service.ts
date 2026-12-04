@@ -40,6 +40,8 @@ interface InternalRoom {
   powerUps: PowerUpItem[];
   tick: number;
   timeRemainingSec: number;
+  matchEndsAt?: number;
+  waveTransition?: NodeJS.Timeout;
   gameLoopInterval?: NodeJS.Timeout;
   winnerId: string | null;
 
@@ -209,6 +211,7 @@ export class GameService {
 
         if (room.players.size === 0) {
           if (room.gameLoopInterval) clearInterval(room.gameLoopInterval);
+          clearTimeout(room.waveTransition);
           this.rooms.delete(roomId);
           return { roomId: null, wasHost };
         }
@@ -241,19 +244,31 @@ export class GameService {
     return true;
   }
 
+  returnToWaiting(roomId: string, playerId: string): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.status !== 'ENDED' || !room.players.has(playerId)) return false;
+
+    room.status = 'WAITING';
+    for (const [id, player] of room.players) {
+      room.readyMap.set(id, player instanceof BotEntity);
+    }
+    return true;
+  }
+
   startGame(roomId: string, onTick: (snapshot: GameSnapshot) => void): boolean {
     const room = this.rooms.get(roomId);
     if (!room || room.status !== 'WAITING') return false;
 
     room.status = 'PLAYING';
     room.biome = 'VILLAGE';
-    room.map = this.generateMap(room.biome);
+    room.map = this.generateMap(room.biome, room.gameMode === 'PVP');
     room.bombs = [];
     room.explosions = [];
     room.powerUps = [];
     room.tick = 0;
     room.timeRemainingSec = GAME_CONSTANTS.MATCH_DURATION_SEC;
     room.winnerId = null;
+    room.matchEndsAt = Date.now() + GAME_CONSTANTS.MATCH_DURATION_SEC * 1000;
 
     // PvE initialization
     room.wave = 1;
@@ -263,6 +278,7 @@ export class GameService {
     room.boss = null;
     room.coinsDropped = [];
     room.sandstormActive = false;
+    room.sandstormExpiresAt = undefined;
     room.nuclearWarning = null;
 
     // Reset player states & spawn locations
@@ -274,19 +290,10 @@ export class GameService {
     ];
 
     let idx = 0;
-    for (const player of room.players.values()) {
+    for (const [id, player] of room.players) {
       const pos = spawnPositions[idx++ % spawnPositions.length];
-      player.x = pos.x;
-      player.y = pos.y;
-      player.isAlive = true;
-      player.bombCount = 0;
-      player.maxBombs = 1;
-      player.bombRange = 1;
-      player.hasShield = false;
-      player.hp = player.maxHp;
-      player.currentHp = player.maxHp;
-      player.isStunned = false;
-      player.isFrozen = false;
+      const Entity = player instanceof BotEntity ? BotEntity : PlayerEntity;
+      room.players.set(id, new Entity(id, player.name, player.avatarColor, pos.x, pos.y));
     }
 
     // In PvE mode, spawn Wave 1 monsters
@@ -302,7 +309,10 @@ export class GameService {
       onTick(this.createSnapshot(room));
 
       if (room.status === 'ENDED') {
-        if (room.gameLoopInterval) clearInterval(room.gameLoopInterval);
+        clearInterval(room.gameLoopInterval);
+        room.gameLoopInterval = undefined;
+        clearTimeout(room.waveTransition);
+        room.waveTransition = undefined;
       }
     }, GAME_CONSTANTS.TICK_INTERVAL_MS);
 
@@ -432,6 +442,15 @@ export class GameService {
     room.tick += 1;
     const now = Date.now();
 
+    if (room.gameMode === 'PVP' && room.matchEndsAt !== undefined) {
+      room.timeRemainingSec = Math.max(0, Math.ceil((room.matchEndsAt - now) / 1000));
+      if (room.timeRemainingSec === 0) {
+        room.status = 'ENDED';
+        room.winnerId = null;
+        return;
+      }
+    }
+
     // 0. Update player status effects & continuous movement
     for (const player of room.players.values()) {
       player.updateStatusEffects();
@@ -465,7 +484,7 @@ export class GameService {
     // 3. Update PvP vs PvE Loop
     if (room.gameMode === 'PVP') {
       this.updatePvPWinCondition(room);
-      this.updatePvPBots(room);
+      if (room.status === 'PLAYING') this.updatePvPBots(room);
     } else {
       this.updatePvELoop(room, now);
     }
@@ -571,7 +590,7 @@ export class GameService {
         if (room.shopCountdown === 0) {
           // Bắt đầu Wave tiếp theo
           room.pvePhase = 'WAVE_PREPARE';
-          setTimeout(() => {
+          room.waveTransition = setTimeout(() => {
             if (room.status === 'PLAYING') {
               this.initWave(room, room.wave + 1);
               room.pvePhase = 'WAVE_ACTIVE';
@@ -939,7 +958,7 @@ export class GameService {
   /**
    * Sinh bản đồ dựa theo Biome (Village, Desert, Ice)
    */
-  private generateMap(biome: BiomeType = 'VILLAGE'): number[][] {
+  private generateMap(biome: BiomeType = 'VILLAGE', symmetric = false): number[][] {
     const width = GAME_CONSTANTS.MAP_WIDTH;
     const height = GAME_CONSTANTS.MAP_HEIGHT;
     const map: number[][] = [];
@@ -980,6 +999,16 @@ export class GameService {
       }
       map.push(row);
     }
+    if (symmetric) {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const sourceX = Math.min(x, width - 1 - x);
+          const sourceY = Math.min(y, height - 1 - y);
+          map[y][x] = map[sourceY][sourceX];
+        }
+      }
+    }
+
     return map;
   }
 

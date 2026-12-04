@@ -80,6 +80,7 @@ export function App() {
       } else {
         setCurrentRoom(room);
         if (room.status === 'WAITING' && screen === 'GAME') {
+          setGameSnapshot(null);
           setScreen('ROOM');
         }
       }
@@ -318,7 +319,9 @@ export function App() {
           <GameHUD
             snapshot={gameSnapshot}
             currentUserId={socket.id || socketId}
-            onBackToRoom={() => setScreen('ROOM')}
+            onBackToRoom={() => {
+              if (currentRoom) socket.emit(WS_EVENTS.GAME.RETURN_TO_ROOM, { roomId: currentRoom.id });
+            }}
           />
           <GameCanvas snapshot={gameSnapshot} currentUserId={socket.id || socketId} />
 

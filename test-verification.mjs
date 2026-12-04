@@ -14,6 +14,7 @@ import {
   VoidOverlordBoss,
 } from './apps/server/dist/game/entities/boss.entity.js';
 import { PvEWaveService, SHOP_ITEMS } from './apps/server/dist/game/pve-wave.service.js';
+import { GameService } from './apps/server/dist/game/game.service.js';
 import { AiBotService } from './apps/server/dist/game/ai-bot.service.js';
 
 let passed = 0;
@@ -219,6 +220,47 @@ const minion = new Monster('m1', 'MELEE', 4, 4);
 assert(minion.isAlive === true && minion.damage === 15, 'Quái Melee có sát thương 15');
 const drops = minion.generateDrops(50);
 assert(drops.length > 0 && drops[0].amount >= 5, 'Quái bị hạ rớt xu vàng thành công');
+
+// Start two rounds through the service and advance the first deadline without waiting three minutes.
+const matchService = new GameService(waveService);
+matchService.createRoom('verify-pvp', 'Verification', 'host', 'Host');
+matchService.addPlayerToRoom('verify-pvp', 'guest', 'Guest');
+matchService.addBot('verify-pvp');
+let matchSnapshot;
+try {
+  assert(matchService.startGame('verify-pvp', (snapshot) => { matchSnapshot = snapshot; }), 'PvP starts');
+  const room = matchService.getRoom('verify-pvp');
+  assert(matchSnapshot.timeRemainingSec === GAME_CONSTANTS.MATCH_DURATION_SEC, 'PvP clock starts at full duration');
+  const { map } = matchSnapshot;
+  assert(map.every((row, y) => row.every((tile, x) =>
+    tile === row[row.length - 1 - x] && tile === map[map.length - 1 - y][x]
+  )), 'PvP map tiles mirror both axes');
+  assert([[1, 1], [map[0].length - 2, 1], [1, map.length - 2], [map[0].length - 2, map.length - 2]]
+    .every(([x, y]) => map[y][x] === TileType.EMPTY), 'All four spawn tiles are clear');
+  assert(!matchService.returnToWaiting('verify-pvp', 'host'), 'Rematch cannot reset a live game');
+  room.matchEndsAt = Date.now() + 1340;
+  matchService.updateRoomGameLoop(room);
+  assert(room.timeRemainingSec === 2 && room.status === 'PLAYING', 'PvP clock reflects the deadline');
+  room.matchEndsAt = Date.now() - 1;
+  await new Promise((resolve) => setTimeout(resolve, GAME_CONSTANTS.TICK_INTERVAL_MS * 3));
+  assert(matchSnapshot.isGameOver && matchSnapshot.timeRemainingSec === 0 && !matchSnapshot.winnerId,
+    'Timeout broadcasts a draw');
+  assert(!matchService.returnToWaiting('verify-pvp', 'outside'), 'Outsider cannot reset the room');
+  const player = room.players.get('host');
+  player.direction = 'RIGHT';
+  player.speed = 8;
+  player.coins = 99;
+  assert(matchService.returnToWaiting('verify-pvp', 'guest'), 'A participant can reopen the ended room');
+  const participants = matchService.getRoomInfo('verify-pvp').participants;
+  assert(participants.length === 3 && participants.every((entry) => entry.isReady === entry.id.startsWith('bot_')),
+    'Rematch retains participants and resets human readiness');
+  assert(matchService.startGame('verify-pvp', (snapshot) => { matchSnapshot = snapshot; }), 'Same room starts a second round');
+  const reset = matchSnapshot.players.host;
+  assert(reset.direction === 'NONE' && reset.speed === GAME_CONSTANTS.DEFAULT_SPEED && reset.coins === 0 &&
+    matchSnapshot.bombs.length === 0 && matchSnapshot.tick === 0, 'Second round starts with fresh state');
+} finally {
+  clearInterval(matchService.getRoom('verify-pvp')?.gameLoopInterval);
+}
 
 console.log('\n======================================================');
 console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passed} PASS, ${failed} FAIL`);
