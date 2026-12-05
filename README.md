@@ -65,3 +65,15 @@ Khi triển khai trên máy chủ, trỏ tên miền về máy đó và đặt r
 Kiểm tra bằng hai thiết bị trên hai mạng Internet khác nhau. Vào cùng một phòng, chơi hết trận, đối chiếu người thắng và bắt đầu lại. Ngắt kết nối một người để kiểm tra phản hồi của phòng. Bản hiện tại giữ chỗ khoảng 12 giây khi đường truyền gián đoạn và khôi phục trận nếu phiên Socket.IO còn hiệu lực. Sau thời hạn này, người chơi quay về sảnh khi kết nối lại. Tải lại trang tạo phiên mới.
 
 Kiểm tra tự động luồng nối lại bằng `node apps/client/scripts/verify-recovery.mjs <URL>` khi server đã chạy. Script tạo hai client trong một phòng riêng, gây ngắt đường truyền và kiểm tra cả trường hợp nối lại kịp lẫn hết hạn.
+
+### Link HTTPS tạm để nghiệm thu
+
+```powershell
+$env:BOMBARENA_HTTP_PORT = '4387'
+docker compose --profile preview up --build -d
+docker compose logs tunnel
+```
+
+Lấy URL `trycloudflare.com` trong log sau khi tunnel báo kết nối thành công. Dùng URL đó để mở game và kiểm tra từ hai mạng. URL mới có thể được cấp khi tunnel khởi động lại. Dừng chia sẻ bằng `docker compose --profile preview stop tunnel`. Hai container game vẫn chạy cục bộ.
+
+Sau khi có URL, kiểm tra nhanh nối lại bằng `node apps/client/scripts/verify-recovery.mjs <URL>`. Script dùng hai client trên cùng máy. Lượt nghiệm thu hai mạng vẫn cần hai thiết bị trên hai kết nối độc lập.

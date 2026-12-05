@@ -40,6 +40,8 @@ Docker build và kiểm tra Nginx đạt. Script qua link HTTPS công khai xác 
 
 Đợt 1 có hai quái chịu được một lần trúng bom, lối thoát quanh góc xuất phát và phần thưởng 30 xu cho người còn sống. Client Socket.IO qua bản Docker HTTPS đã đặt bom, thoát vùng nổ, dọn đợt 1, mua hồi máu với đúng 30 xu và giữ số dư khi sang đợt 2. Full build thành công và 123 kiểm tra tự động đạt. Lượt này kiểm tra qua giao thức. Giao diện cửa hàng vẫn cần nghiệm thu trên trình duyệt.
 
+Đã khôi phục bản demo sau khi Docker dừng. Profile preview trong Compose khởi tạo tunnel HTTPS và cấp URL mới. Chạy lại bốn ca nối lại trên URL mới đều đạt.
+
 ## 📅 Tổng quan lộ trình (Internship Roadmap)
 
 ```
