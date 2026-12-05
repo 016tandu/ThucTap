@@ -36,6 +36,10 @@ Hai tab Edge qua URL HTTPS đã chạy hết PvP, chơi lại, rời phòng và 
 
 Docker build và kiểm tra Nginx đạt. Script qua link HTTPS công khai xác nhận bốn kết quả: giữ chỗ và dừng di chuyển, nối lại đúng người chơi, xử lý hết hạn và tạo phiên mới khi đã hết hạn. Hai client kiểm thử chạy từ cùng máy.
 
+### Kiểm thử PvE qua HTTPS
+
+Đợt 1 có hai quái chịu được một lần trúng bom, lối thoát quanh góc xuất phát và phần thưởng 30 xu cho người còn sống. Client Socket.IO qua bản Docker HTTPS đã đặt bom, thoát vùng nổ, dọn đợt 1, mua hồi máu với đúng 30 xu và giữ số dư khi sang đợt 2. Full build thành công và 123 kiểm tra tự động đạt. Lượt này kiểm tra qua giao thức. Giao diện cửa hàng vẫn cần nghiệm thu trên trình duyệt.
+
 ## 📅 Tổng quan lộ trình (Internship Roadmap)
 
 ```

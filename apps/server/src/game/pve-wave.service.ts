@@ -86,7 +86,7 @@ export class PvEWaveService {
 
     switch (wave) {
       case 1:
-        monstersToSpawn = [{ type: 'MELEE', count: 4 }];
+        monstersToSpawn = [{ type: 'MELEE', count: 2 }];
         break;
       case 2:
         monstersToSpawn = [{ type: 'MELEE', count: 6 }];

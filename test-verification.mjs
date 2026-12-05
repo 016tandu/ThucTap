@@ -269,11 +269,15 @@ try {
   assert(coOp.startGame('verify-wave', (snapshot) => { state = snapshot; }), 'PvE opens Wave 1');
   const room = coOp.getRoom('verify-wave');
   const player = room.players.get('co-op');
-  assert(state.monsters.length > 0, 'Wave 1 has enemies');
+  assert(state.monsters.length === 2 && state.monsters.every((m) => m.hp === 50), 'Wave 1 starts with two enemies that take one bomb hit');
+  assert(room.map[1][3] === TileType.EMPTY && room.map[3][1] === TileType.EMPTY, 'Wave 1 opens two escape corridors at spawn');
   coOp.handlePlayerInput('verify-wave', 'co-op', { direction: 'NONE', placeBomb: true });
   for (const monster of room.monsters) monster.isAlive = false;
   coOp.updateRoomGameLoop(room);
   assert(room.pvePhase === 'SHOP_PHASE', 'Clearing Wave 1 opens the shop');
+  assert(player.coins === GAME_CONSTANTS.FIRST_WAVE_REWARD, 'The first shop has a guaranteed wave reward');
+  coOp.updateRoomGameLoop(room);
+  assert(player.coins === GAME_CONSTANTS.FIRST_WAVE_REWARD, 'The reward is granted only once');
   player.coins = 55;
   assert(coOp.buyShopItem('verify-wave', 'co-op', 'armor_alloy').success, 'Upgrade can be bought during the shop');
   assert(player.bombCount === 1, 'An armed bomb exists before the transition');

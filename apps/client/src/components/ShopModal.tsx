@@ -1,4 +1,5 @@
 import React from 'react';
+import { GAME_CONSTANTS } from '@bombarena/shared';
 import type { PlayerState, ShopItem } from '@bombarena/shared';
 
 const CLIENT_SHOP_ITEMS: ShopItem[] = [
@@ -54,13 +55,14 @@ const CLIENT_SHOP_ITEMS: ShopItem[] = [
 
 interface ShopModalProps {
   countdown: number;
+  wave: number;
   player: PlayerState | undefined;
   onBuyItem: (itemId: string) => void;
   isConnected: boolean;
   result: string | null;
 }
 
-export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyItem, isConnected, result }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({ countdown, wave, player, onBuyItem, isConnected, result }) => {
   const coins = player?.coins ?? 0;
 
   return (
@@ -72,7 +74,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyIt
             <span className="shop-icon">🛒</span>
             <div>
               <h3>CỬA HÀNG CHIẾN BINH (INTER-WAVE SHOP)</h3>
-              <p className="shop-subtitle">Nâng cấp trang bị & phục hồi trước khi Wave tiếp theo bắt đầu</p>
+              <p className="shop-subtitle">
+                {wave === 1 && player?.isAlive
+                  ? `Thưởng hoàn thành đợt 1: +${GAME_CONSTANTS.FIRST_WAVE_REWARD} xu`
+                  : 'Nâng cấp hoặc hồi phục trước đợt tiếp theo'}
+              </p>
             </div>
           </div>
           <div className="shop-header-badges">

@@ -584,6 +584,9 @@ export class GameService {
         }
 
         // Chuyển sang WAVE_COMPLETED -> SHOP_PHASE
+        if (room.wave === 1) {
+          for (const player of alivePlayers) player.addCoins(GAME_CONSTANTS.FIRST_WAVE_REWARD);
+        }
         room.pvePhase = 'SHOP_PHASE';
         room.shopCountdown = 20;
       }
@@ -623,6 +626,15 @@ export class GameService {
 
     // Sinh bản đồ mới theo Biome tương ứng
     room.map = this.generateMap(config.biome);
+    if (waveNumber === 1) {
+      const { MAP_WIDTH: width, MAP_HEIGHT: height } = GAME_CONSTANTS;
+      for (let y = 1; y < height - 1; y++) {
+        for (let x = 1; x < width - 1; x++) {
+          const nearCorner = Math.min(x, width - 1 - x) <= 4 && Math.min(y, height - 1 - y) <= 4;
+          if (nearCorner && room.map[y][x] !== TileType.HARD_WALL) room.map[y][x] = TileType.EMPTY;
+        }
+      }
+    }
     room.bombs = [];
     room.explosions = [];
     room.powerUps = [];
@@ -654,6 +666,12 @@ export class GameService {
 
     // Sinh quái vật
     room.monsters = this.pveWaveService.spawnMonstersForWave(config, emptyPositions);
+    if (waveNumber === 1) {
+      for (const monster of room.monsters) {
+        monster.maxHp = 50;
+        monster.hp = 50;
+      }
+    }
 
     // Sinh Boss nếu có
     if (config.boss) {

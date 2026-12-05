@@ -67,7 +67,7 @@ Sudden death trong sơ đồ trên là đề xuất thiết kế. Bản hiện t
 ## 5. 🛡️ Chế Độ PvE Co-Op (Hợp Tác Sinh Tồn 20 Waves & 5 Bosses)
 
 ### 5.1 Cấu trúc 20 Waves
-1. **Wave 1 - 4 (Làng Mạc):** Quái cận chiến (Melee Minions).
+1. **Wave 1 - 4 (Làng Mạc):** Quái cận chiến. Wave 1 có hai quái có thể bị hạ bằng một lần trúng bom, lối thoát quanh góc xuất phát và thưởng 30 xu cho mỗi người còn sống. Wave 2–4 tăng số quái.
 2. **Wave 5 (Làng Mạc):** **Boss 1 - Forest King** (Gọi đệ tử & Giậm đất gây choáng 1.5s).
 3. **Wave 6 - 9 (Sa Mạc):** Quái bắn xa & Quái biến tốc.
 4. **Wave 10 (Sa Mạc):** **Boss 2 - Desert Serpent** (Bão cát cuộn trào & Dash xuyên thùng).

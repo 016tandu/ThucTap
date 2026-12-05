@@ -355,6 +355,7 @@ export function App() {
           {shopOpen && gameSnapshot && !gameSnapshot.isGameOver && (
             <ShopModal
               countdown={gameSnapshot.shopCountdown || 0}
+              wave={gameSnapshot.wave ?? 1}
               player={gameSnapshot.players[socket.id || socketId]}
               onBuyItem={handleBuyShopItem}
               isConnected={isConnected}

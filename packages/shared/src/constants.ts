@@ -13,4 +13,5 @@ export const GAME_CONSTANTS = {
   EXPLOSION_DURATION_MS: 500, // 0.5s visual duration
   DEFAULT_SPEED: 4, // units per tick
   MATCH_DURATION_SEC: 180, // 3 minutes per match
+  FIRST_WAVE_REWARD: 30,
 } as const;
