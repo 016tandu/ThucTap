@@ -8,11 +8,11 @@
 
 | Thành phần | Công nghệ chính | Mục đích |
 | :--- | :--- | :--- |
-| **Client Game & HUD** | **Vite**, **TypeScript**, **Virtual DOM (React/Preact)** | Giao diện điều khiển, HUD thời gian thực, Canvas 60 FPS |
+| **Client Game & HUD** | **Vite**, **TypeScript**, **Virtual DOM (React/Preact)** | Giao diện điều khiển, HUD thời gian thực, Canvas với vòng vẽ requestAnimationFrame |
 | **Landing & Showcase**| **Astro** | Trang landing page giới thiệu game chuẩn SEO, tốc độ cao |
 | **Real-time Server** | **NestJS**, **Socket.io / WebSockets** | Máy chủ điều phối trận đấu (Server-authoritative game loop) |
 | **Shared Library** | **TypeScript Monorepo** | Chia sẻ Event & Type definitions giữa Client và Server |
-| **Database & Cache** | **PostgreSQL / SQLite**, **Redis** | Lưu trữ thông tin tài khoản, bảng xếp hạng và phiên kết nối |
+| **Database & Cache** | **PostgreSQL / SQLite**, **Redis** | Có trong cấu hình Compose. Phiên trận hiện lưu trong bộ nhớ máy chủ |
 | **DevOps / Package** | **pnpm**, **Docker** | Quản lý gói thư viện và container hóa ứng dụng |
 
 ---
@@ -40,13 +40,26 @@ Dự án được tổ chức theo tiêu chuẩn kỹ thuật chuyên nghiệp:
 # Di chuyển vào thư mục dự án
 cd ThucTap
 
-# Cài đặt toàn bộ dependencies (sắp tới khi khởi tạo workspaces)
+# Cài đặt phụ thuộc cho các workspace
 pnpm install
 
-# Khởi chạy đồng thời Server và Client
+# Build package dùng chung trước khi chạy
+pnpm --filter @bombarena/shared run build
+
+# Khởi chạy server, client và landing
 pnpm dev
 ```
 
 ---
 
+## Chạy bản Docker để thử online
 
+```bash
+docker compose up --build -d
+```
+
+Mặc định mở game tại `http://localhost:8080`. Nginx phục vụ client và chuyển tiếp `/socket.io/` về NestJS trong mạng Compose. Port 4000 chỉ nằm trong mạng container. Redis và PostgreSQL chỉ khởi động khi chọn profile `storage`.
+
+Khi triển khai trên máy chủ, trỏ tên miền về máy đó và đặt reverse proxy HTTPS trước `127.0.0.1:8080`. Proxy ngoài cần chuyển cả HTTP và WebSocket cho `/socket.io/`. Có thể đổi địa chỉ bind và port HTTP qua `BOMBARENA_BIND_IP` và `BOMBARENA_HTTP_PORT`. Nếu triển khai client và server ở hai địa chỉ riêng, đặt `VITE_SERVER_URL` trước khi build client.
+
+Kiểm tra bằng hai thiết bị trên hai mạng Internet khác nhau. Vào cùng một phòng, chơi hết trận, đối chiếu người thắng và bắt đầu lại. Ngắt kết nối một người để kiểm tra phản hồi của phòng. Bản hiện tại gỡ người mất kết nối khỏi phòng và chưa khôi phục phiên đang chơi.

@@ -262,6 +262,57 @@ try {
   clearInterval(matchService.getRoom('verify-pvp')?.gameLoopInterval);
 }
 
+const coOp = new GameService(waveService);
+coOp.createRoom('verify-wave', 'Wave transition', 'co-op', 'Player', 'PVE');
+try {
+  let state;
+  assert(coOp.startGame('verify-wave', (snapshot) => { state = snapshot; }), 'PvE opens Wave 1');
+  const room = coOp.getRoom('verify-wave');
+  const player = room.players.get('co-op');
+  assert(state.monsters.length > 0, 'Wave 1 has enemies');
+  for (const monster of room.monsters) monster.isAlive = false;
+  coOp.updateRoomGameLoop(room);
+  assert(room.pvePhase === 'SHOP_PHASE', 'Clearing Wave 1 opens the shop');
+  player.coins = 55;
+  assert(coOp.buyShopItem('verify-wave', 'co-op', 'armor_alloy').success, 'Upgrade can be bought during the shop');
+  coOp.handlePlayerInput('verify-wave', 'co-op', { direction: 'NONE', placeBomb: true });
+  assert(player.bombCount === 1, 'An armed bomb exists before the transition');
+  player.x = 2;
+  player.y = 2;
+  room.shopCountdown = 1;
+  room.tick = GAME_CONSTANTS.TICK_RATE_HZ - 1;
+  coOp.updateRoomGameLoop(room);
+  assert(room.pvePhase === 'WAVE_PREPARE', 'Closing the shop schedules the next wave');
+  await new Promise((resolve) => setTimeout(resolve, 2150));
+  assert(state.wave === 2 && state.pvePhase === 'WAVE_ACTIVE', 'Wave 2 starts after preparation');
+  assert(state.bombs.length === 0 && player.bombCount === 0, 'New wave clears bombs and restores capacity');
+  assert(room.map[player.y][player.x] === TileType.EMPTY, 'Player starts the new wave on a walkable tile');
+  assert(player.defense === 5 && player.coins === 15, 'Purchased defense and coin balance survive the transition');
+} finally {
+  coOp.removePlayer('co-op');
+}
+
+const lobby = new GameService(waveService);
+lobby.createRoom('verify-lobby', 'Lobby', 'owner', 'Owner');
+assert(!lobby.addPlayerToRoom('verify-lobby', 'owner', 'Another name'), 'Joining twice keeps the existing player');
+assert(!lobby.toggleReady('verify-lobby', 'outsider'), 'Only a member can change ready status');
+assert(lobby.canStartGame('verify-lobby'), 'An outsider cannot block a ready room');
+
+const navigation = new GameService(waveService);
+navigation.createRoom('verify-route', 'Route test', 'runner', 'Runner', 'PVE');
+const routeRoom = navigation.getRoom('verify-route');
+routeRoom.map = routeRoom.map.map((row) => row.map(() => TileType.HARD_WALL));
+for (const [x, y] of [[1, 1], [1, 2], [2, 2], [3, 2], [3, 1]]) {
+  routeRoom.map[y][x] = TileType.EMPTY;
+}
+const runner = routeRoom.players.get('runner');
+const walker = new Monster('route-monster', 'MELEE', 3, 1);
+routeRoom.monsters = [walker];
+navigation.updateMonstersAI(routeRoom, [runner], Date.now());
+assert(walker.x === 3 && walker.y === 2, 'PvE monster takes the open path around a wall');
+navigation.updateMonstersAI(routeRoom, [runner], Date.now());
+assert(walker.x === 2 && walker.y === 2, 'PvE monster follows the route toward the player');
+
 console.log('\n======================================================');
 console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passed} PASS, ${failed} FAIL`);
 console.log('======================================================');

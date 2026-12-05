@@ -1,8 +1,8 @@
 import { io, Socket } from 'socket.io-client';
 
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || 'http://localhost:4000';
+const serverUrl = import.meta.env.VITE_SERVER_URL?.trim() || undefined;
 
-export const socket: Socket = io(SERVER_URL, {
+export const socket: Socket = io(serverUrl, {
   autoConnect: true,
   transports: ['websocket', 'polling'],
 });

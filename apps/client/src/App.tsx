@@ -34,8 +34,8 @@ export function App() {
   const [isMuted, setIsMuted] = useState<boolean>(sounds.getMuted());
 
   const inputSeqRef = useRef(0);
-  const prevExplosionCountRef = useRef(0);
   const prevScoreRef = useRef(0);
+  const wasAliveRef = useRef(true);
 
   // Lưu tên vào localStorage khi thay đổi
   useEffect(() => {
@@ -56,6 +56,10 @@ export function App() {
 
     const onDisconnect = () => {
       setIsConnected(false);
+      setCurrentRoom(null);
+      setGameSnapshot(null);
+      setChatMessages([]);
+      setScreen('LOBBY');
     };
 
     const onRoomList = (list: RoomInfo[]) => {
@@ -98,10 +102,13 @@ export function App() {
 
     const onGameSnapshot = (snapshot: GameSnapshot) => {
       // Âm thanh nổ bom khi phát hiện vụ nổ mới
-      if (snapshot.explosions.length > 0 && prevExplosionCountRef.current === 0) {
+      if (snapshot.tick === 0) {
+        prevScoreRef.current = 0;
+        wasAliveRef.current = true;
+      }
+      if (snapshot.explosions.length > 0) {
         sounds.playExplosion();
       }
-      prevExplosionCountRef.current = snapshot.explosions.length;
 
       // Âm thanh nhặt đồ khi điểm số tăng
       const me = snapshot.players[socket.id || socketId];
@@ -109,9 +116,8 @@ export function App() {
         if (me.score > prevScoreRef.current) {
           sounds.playPowerUp();
         }
-        if (!me.isAlive && prevScoreRef.current > 0) {
-          sounds.playDeath();
-        }
+        if (!me.isAlive && wasAliveRef.current) sounds.playDeath();
+        wasAliveRef.current = me.isAlive;
         prevScoreRef.current = me.score;
       }
 
@@ -224,9 +230,11 @@ export function App() {
 
   const handleLeaveRoom = () => {
     sounds.playClick();
+    if (currentRoom) socket.emit(WS_EVENTS.ROOM.LEAVE, { roomId: currentRoom.id });
     setCurrentRoom(null);
+    setGameSnapshot(null);
+    setChatMessages([]);
     setScreen('LOBBY');
-    socket.emit(WS_EVENTS.ROOM.LIST_REQUEST);
   };
 
   const handleToggleMute = () => {
@@ -268,20 +276,24 @@ export function App() {
   return (
     <div className="app-root">
       {/* Top Universal App Navigation Bar */}
-      <header className="app-header">
-        <div className="header-left">
-          <span className="app-logo">💣</span>
-          <h1 className="app-title">BOMBARENA ONLINE</h1>
-          <span className="badge badge-beta">PvE & Multi-Biome 2.0</span>
+      <header className="global-header">
+        <div className="brand-badge">
+          <span className="bomb-icon" aria-hidden="true">💣</span>
+          <h1 className="brand-text">BombArena Online</h1>
         </div>
 
-        <div className="header-right">
-          <div className="connection-status">
-            <span className={`status-indicator ${isConnected ? 'online' : 'offline'}`} />
-            <span className="status-text">{isConnected ? '🟢 Máy chủ Trực tuyến' : '🔴 Mất kết nối'}</span>
+        <div className="header-meta">
+          <div className={`status-pill ${isConnected ? 'online' : 'offline'}`} role="status">
+            <span className="dot" aria-hidden="true" />
+            {isConnected ? 'Đã kết nối' : 'Mất kết nối'}
           </div>
 
-          <button className="btn-icon" onClick={handleToggleMute} title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
+          <button
+            className="sound-toggle-btn"
+            onClick={handleToggleMute}
+            aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+            title={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+          >
             {isMuted ? '🔇' : '🔊'}
           </button>
         </div>

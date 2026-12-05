@@ -41,6 +41,7 @@ interface InternalRoom {
   tick: number;
   timeRemainingSec: number;
   matchEndsAt?: number;
+  startedWithOpponents?: boolean;
   waveTransition?: NodeJS.Timeout;
   gameLoopInterval?: NodeJS.Timeout;
   winnerId: string | null;
@@ -153,7 +154,7 @@ export class GameService {
 
   addPlayerToRoom(roomId: string, playerId: string, playerName: string): boolean {
     const room = this.rooms.get(roomId);
-    if (!room || room.players.size >= room.maxPlayers || room.status !== 'WAITING') {
+    if (!room || room.players.has(playerId) || room.players.size >= room.maxPlayers || room.status !== 'WAITING') {
       return false;
     }
 
@@ -202,24 +203,23 @@ export class GameService {
     return true;
   }
 
-  removePlayer(playerId: string): { roomId: string | null; wasHost: boolean } {
+  removePlayer(playerId: string, onlyRoomId?: string): { roomId: string | null; wasHost: boolean } {
     for (const [roomId, room] of this.rooms.entries()) {
+      if (onlyRoomId && roomId !== onlyRoomId) continue;
       if (room.players.has(playerId)) {
         const wasHost = room.hostId === playerId;
         room.players.delete(playerId);
         room.readyMap.delete(playerId);
 
-        if (room.players.size === 0) {
+        const nextHost = [...room.players.values()].find((player) => !(player instanceof BotEntity));
+        if (!nextHost) {
           if (room.gameLoopInterval) clearInterval(room.gameLoopInterval);
           clearTimeout(room.waveTransition);
           this.rooms.delete(roomId);
           return { roomId: null, wasHost };
         }
 
-        if (wasHost) {
-          const nextHost = room.players.keys().next().value;
-          if (nextHost) room.hostId = nextHost;
-        }
+        if (wasHost) room.hostId = nextHost.id;
 
         return { roomId, wasHost };
       }
@@ -229,7 +229,7 @@ export class GameService {
 
   toggleReady(roomId: string, playerId: string): boolean {
     const room = this.rooms.get(roomId);
-    if (!room) return false;
+    if (!room || room.status !== 'WAITING' || !room.players.has(playerId)) return false;
     const current = room.readyMap.get(playerId) || false;
     room.readyMap.set(playerId, !current);
     return !current;
@@ -260,6 +260,7 @@ export class GameService {
     if (!room || room.status !== 'WAITING') return false;
 
     room.status = 'PLAYING';
+    room.startedWithOpponents = room.players.size > 1;
     room.biome = 'VILLAGE';
     room.map = this.generateMap(room.biome, room.gameMode === 'PVP');
     room.bombs = [];
@@ -282,12 +283,7 @@ export class GameService {
     room.nuclearWarning = null;
 
     // Reset player states & spawn locations
-    const spawnPositions = [
-      { x: 1, y: 1 },
-      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: GAME_CONSTANTS.MAP_HEIGHT - 2 },
-      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: 1 },
-      { x: 1, y: GAME_CONSTANTS.MAP_HEIGHT - 2 },
-    ];
+    const spawnPositions = this.getSpawnPositions();
 
     let idx = 0;
     for (const [id, player] of room.players) {
@@ -492,7 +488,7 @@ export class GameService {
 
   private updatePvPWinCondition(room: InternalRoom): void {
     const alivePlayers = Array.from(room.players.values()).filter((p) => p.isAlive);
-    if (room.players.size > 1 && alivePlayers.length <= 1) {
+    if (room.startedWithOpponents && alivePlayers.length <= 1) {
       room.status = 'ENDED';
       room.winnerId = alivePlayers.length === 1 ? alivePlayers[0].id : null;
     } else if (room.players.size === 1 && alivePlayers.length === 0) {
@@ -601,6 +597,15 @@ export class GameService {
     }
   }
 
+  private getSpawnPositions(): { x: number; y: number }[] {
+    return [
+      { x: 1, y: 1 },
+      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: GAME_CONSTANTS.MAP_HEIGHT - 2 },
+      { x: GAME_CONSTANTS.MAP_WIDTH - 2, y: 1 },
+      { x: 1, y: GAME_CONSTANTS.MAP_HEIGHT - 2 },
+    ];
+  }
+
   private initWave(room: InternalRoom, waveNumber: number): void {
     room.wave = waveNumber;
     const config = this.pveWaveService.getWaveConfig(waveNumber);
@@ -610,6 +615,22 @@ export class GameService {
     room.map = this.generateMap(config.biome);
     room.bombs = [];
     room.explosions = [];
+    room.powerUps = [];
+    room.coinsDropped = [];
+    const spawns = this.getSpawnPositions();
+    let index = 0;
+    for (const player of room.players.values()) {
+      player.bombCount = 0;
+      player.direction = 'NONE';
+      player.slideVelocity = undefined;
+      player.isInBush = false;
+      if (player.isAlive) {
+        const spawn = spawns[index++ % spawns.length];
+        player.x = spawn.x;
+        player.y = spawn.y;
+      }
+    }
+
 
     // Tìm các vị trí trống trên bản đồ
     const emptyPositions: { x: number; y: number }[] = [];
@@ -641,46 +662,51 @@ export class GameService {
     alivePlayers: PlayerEntity[],
     now: number,
   ): void {
-    for (const m of room.monsters) {
-      if (!m.isAlive) continue;
+    if (!room.monsters.some((monster) => monster.isAlive)) return;
+    const living = alivePlayers.filter((player) => player.isAlive);
+    const visible = living.filter((player) => !player.isInBush);
+    const targets = visible.length ? visible : living;
+    const routes = new Map<number, { target: PlayerEntity; nextX: number; nextY: number }>();
+    const queue: { x: number; y: number }[] = [];
+    const width = GAME_CONSTANTS.MAP_WIDTH;
+    const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-      // Tìm người chơi gần nhất không ẩn nấp trong bụi cây (hoặc gần nhất tổng thể)
-      let target = alivePlayers.find((p) => !p.isInBush);
-      if (!target && alivePlayers.length > 0) target = alivePlayers[0];
-      if (!target) continue;
-
-      const dist = Math.hypot(target.x - m.x, target.y - m.y);
-
-      // Kamikaze phát nổ nếu lại gần
-      if (m.type === 'KAMIKAZE' && dist <= 1.4) {
-        m.isAlive = false;
-        target.takeDamage(m.damage, false);
-        room.explosions.push({ x: Math.round(m.x), y: Math.round(m.y), isCenter: true });
-        continue;
+    for (const target of targets) {
+      const x = Math.round(target.x);
+      const y = Math.round(target.y);
+      routes.set(y * width + x, { target, nextX: x, nextY: y });
+      queue.push({ x, y });
+    }
+    for (let cursor = 0; cursor < queue.length; cursor++) {
+      const { x, y } = queue[cursor];
+      const route = routes.get(y * width + x)!;
+      for (const [dx, dy] of steps) {
+        const nextX = x + dx;
+        const nextY = y + dy;
+        const key = nextY * width + nextX;
+        if (routes.has(key) || !this.canWalkOn(room, nextX, nextY)) continue;
+        routes.set(key, { target: route.target, nextX: x, nextY: y });
+        queue.push({ x: nextX, y: nextY });
       }
+    }
 
-      // Tấn công người chơi nếu đứng cạnh
-      if (dist <= 1.2 && now - m.lastAttackAt >= m.attackCooldown) {
-        m.lastAttackAt = now;
-        target.takeDamage(m.damage, false);
-        continue;
-      }
-
-      // Di chuyển từng bước lại gần người chơi
-      const dx = target.x - m.x;
-      const dy = target.y - m.y;
-      let nextX = m.x;
-      let nextY = m.y;
-
-      if (Math.abs(dx) > Math.abs(dy)) {
-        nextX += dx > 0 ? 1 : -1;
-      } else {
-        nextY += dy > 0 ? 1 : -1;
-      }
-
-      if (this.canWalkOn(room, nextX, nextY)) {
-        m.x = nextX;
-        m.y = nextY;
+    for (const monster of room.monsters) {
+      if (!monster.isAlive) continue;
+      const route = routes.get(monster.y * width + monster.x);
+      if (!route?.target.isAlive) continue;
+      const distance = Math.hypot(route.target.x - monster.x, route.target.y - monster.y);
+      if (monster.type === 'KAMIKAZE' && distance <= 1.4) {
+        monster.isAlive = false;
+        route.target.takeDamage(monster.damage, false);
+        room.explosions.push({ x: monster.x, y: monster.y, isCenter: true });
+      } else if (distance <= 1.2) {
+        if (now - monster.lastAttackAt >= monster.attackCooldown) {
+          monster.lastAttackAt = now;
+          route.target.takeDamage(monster.damage, false);
+        }
+      } else if (this.canWalkOn(room, route.nextX, route.nextY)) {
+        monster.x = route.nextX;
+        monster.y = route.nextY;
       }
     }
   }

@@ -53,10 +53,18 @@ Dự án áp dụng mô hình **Client-Server Authoritative** thời gian thực
    - Tính toán va chạm, vị trí mới, điểm số.
    - Phát sóng (broadcast) gói tin snapshot `game:tick` về toàn bộ người chơi.
 3. **Client Interpolation & Virtual DOM Diffing:**
-   - Canvas/WebGL render chuyển động nhân vật 60 FPS bằng nội suy (interpolation).
+   - Canvas vẽ qua `requestAnimationFrame` và nội suy bước ngắn của người chơi từ xa giữa hai snapshot liên tiếp. Bỏ nội suy khi đổi wave, nhảy xa hoặc bật giảm chuyển động. Chưa đo FPS thực tế.
    - **Virtual DOM** cập nhật HUD (thanh máu, điểm số, danh sách người chơi, chat) thông qua diffing engine cực kỳ hiệu quả mà không làm đứng khung hình render.
 
 ---
+
+### Vòng đời PvP trên nhánh week-5
+
+- Máy chủ tạo mốc kết thúc sau 180 giây. Khi hết giờ, snapshot cuối báo kết quả hòa.
+- Sau khi trận kết thúc, thành viên có thể gửi `game:return-to-room`. Máy chủ đưa phòng về trạng thái chờ và cập nhật cho cả phòng. Người chơi bấm sẵn sàng lại, bot giữ trạng thái sẵn sàng. Lượt mới tạo lại trạng thái người chơi và bàn đấu.
+- Bản đồ PvP phản chiếu địa hình theo hai trục. PvE tiếp tục sinh theo biome.
+- Canvas nhận ô nổ từ snapshot và giữ hiệu ứng 500 ms ở phía client. Sát thương vẫn được máy chủ áp dụng tại thời điểm nổ. Vòng quanh bom dùng thời gian còn lại để hiển thị cảnh báo.
+- Phòng hiện lưu trong bộ nhớ của tiến trình NestJS. Redis và PostgreSQL xuất hiện trong cấu hình Compose, chưa có luồng lưu phiên trận qua hai dịch vụ này.
 
 ## 3. 🛡️ Cơ chế bảo mật & Chống gian lận (Anti-Cheat)
 * **Server-authoritative:** Server là nguồn dữ liệu duy nhất đáng tin cậy (Single Source of Truth).

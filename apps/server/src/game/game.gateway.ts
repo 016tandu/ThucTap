@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -37,6 +38,19 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (roomId) {
       this.server.to(roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(roomId));
     }
+    this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
+  }
+
+  @SubscribeMessage(WS_EVENTS.ROOM.LEAVE)
+  async handleLeaveRoom(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
+    if (!client.rooms.has(payload.roomId)) return;
+
+    await client.leave(payload.roomId);
+    const { roomId } = this.gameService.removePlayer(client.id, payload.roomId);
+    if (roomId) {
+      this.server.to(roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(roomId));
+    }
+    this.server.emit(WS_EVENTS.ROOM.LIST_RESPONSE, this.gameService.getRoomList());
   }
 
   @SubscribeMessage(WS_EVENTS.ROOM.LIST_REQUEST)
@@ -50,13 +64,17 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { roomName: string; playerName: string; gameMode?: GameMode },
   ) {
-    const roomId = `room_${Date.now().toString(36)}`;
+    if (!payload || client.rooms.size > 1) {
+      client.emit(WS_EVENTS.ROOM.JOIN, { success: false, message: 'Rời phòng hiện tại trước khi tạo phòng mới.' });
+      return;
+    }
+    const roomId = `room_${randomUUID().slice(0, 12)}`;
     const roomInfo = this.gameService.createRoom(
       roomId,
-      payload.roomName || 'Vòng Đấu Bom',
+      (typeof payload.roomName === 'string' && payload.roomName.trim().slice(0, 25)) || 'Vòng Đấu Bom',
       client.id,
-      payload.playerName || 'Người chơi',
-      payload.gameMode || 'PVP',
+      (typeof payload.playerName === 'string' && payload.playerName.trim().slice(0, 15)) || 'Người chơi',
+      payload.gameMode === 'PVE' ? 'PVE' : 'PVP',
     );
 
     client.join(roomId);
@@ -69,7 +87,18 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { roomId: string; playerName: string },
   ) {
-    const success = this.gameService.addPlayerToRoom(payload.roomId, client.id, payload.playerName);
+    if (!payload || typeof payload.roomId !== 'string') return;
+    if (client.rooms.has(payload.roomId)) {
+      const room = this.gameService.getRoomInfo(payload.roomId);
+      if (room) client.emit(WS_EVENTS.ROOM.JOIN, { success: true, room });
+      return;
+    }
+    if (client.rooms.size > 1) {
+      client.emit(WS_EVENTS.ROOM.JOIN, { success: false, message: 'Rời phòng hiện tại trước khi tham gia phòng khác.' });
+      return;
+    }
+    const name = typeof payload.playerName === 'string' ? payload.playerName.trim().slice(0, 15) : '';
+    const success = this.gameService.addPlayerToRoom(payload.roomId, client.id, name);
     if (success) {
       client.join(payload.roomId);
       const roomInfo = this.gameService.getRoomInfo(payload.roomId);
@@ -83,6 +112,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   @SubscribeMessage(WS_EVENTS.ROOM.SET_READY)
   handleSetReady(@ConnectedSocket() client: Socket, @MessageBody() payload: { roomId: string }) {
+    if (!payload || !client.rooms.has(payload.roomId)) return;
     this.gameService.toggleReady(payload.roomId, client.id);
     const roomInfo = this.gameService.getRoomInfo(payload.roomId);
     this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, roomInfo);
@@ -124,6 +154,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const room = this.gameService.getRoom(payload.roomId);
     if (!room || room.hostId !== client.id) return;
 
+    if (payload.mode !== 'PVP' && payload.mode !== 'PVE') return;
     const updated = this.gameService.setRoomMode(payload.roomId, payload.mode);
     if (updated) {
       this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(payload.roomId));
@@ -136,14 +167,7 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const room = this.gameService.getRoom(payload.roomId);
     if (!room?.players.has(client.id)) return;
 
-    const isHost = room.hostId === client.id;
-    const allReady = this.gameService.canStartGame(payload.roomId);
-
-    // Cho phép bắt đầu nếu là Host hoặc khi tất cả người chơi trong phòng đã sẵn sàng
-    if (!isHost && !allReady) {
-      console.log(`[Game Start Rejected] Not host and not all ready for room ${payload.roomId}`);
-      return;
-    }
+    if (!this.gameService.canStartGame(payload.roomId)) return;
 
     const started = this.gameService.startGame(payload.roomId, (snapshot) => {
       this.server.to(payload.roomId).emit(WS_EVENTS.GAME.STATE_SNAPSHOT, snapshot);
@@ -186,11 +210,16 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: { roomId: string; text: string; senderName: string },
   ) {
+    if (!payload || typeof payload.text !== 'string') return;
+    const player = this.gameService.getRoom(payload.roomId)?.players.get(client.id);
+    const text = payload.text.trim().slice(0, 100);
+    if (!player || !text) return;
+
     this.server.to(payload.roomId).emit(WS_EVENTS.ROOM.CHAT_MESSAGE, {
-      id: `chat_${Date.now()}`,
+      id: randomUUID(),
       senderId: client.id,
-      senderName: payload.senderName || 'Anonymous',
-      text: payload.text,
+      senderName: player.name,
+      text,
       timestamp: Date.now(),
     });
   }

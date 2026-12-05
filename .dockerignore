@@ -1,0 +1,11 @@
+.git
+**/.git
+**/node_modules
+**/dist
+**/.astro
+**/.env
+**/.env.*
+.week3-ui
+MinhChung_*/
+*.xlsx
+*.docx

@@ -1,58 +1,42 @@
-version: '3.8'
-
 services:
-  # NestJS Realtime Game Server (Port 4000)
   server:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    container_name: bombarena_server
     restart: unless-stopped
-    ports:
-      - "4000:4000"
     environment:
       PORT: 4000
       NODE_ENV: production
-      DATABASE_URL: postgresql://postgres:postgrespassword@postgres:5432/bombarena_db
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    depends_on:
-      - redis
-      - postgres
 
-  # Vite React Game Client (Port 80)
   client:
     build:
       context: .
       dockerfile: apps/client/Dockerfile
-    container_name: bombarena_client
     restart: unless-stopped
     ports:
-      - "80:80"
+      - "${BOMBARENA_BIND_IP:-127.0.0.1}:${BOMBARENA_HTTP_PORT:-8080}:80"
     depends_on:
       - server
 
-  # Redis cache for matchmaking & socket sessions
   redis:
+    profiles: [storage]
     image: redis:7-alpine
-    container_name: bombarena_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
 
-  # PostgreSQL database
   postgres:
+    profiles: [storage]
     image: postgres:16-alpine
-    container_name: bombarena_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
       POSTGRES_DB: bombarena_db
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 

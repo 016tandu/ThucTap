@@ -4,6 +4,30 @@
 
 ---
 
+## Mốc đã xác nhận trên nhánh week-5
+
+| Mốc | Phần triển khai | Bằng chứng |
+| --- | --- | --- |
+| Tuần 3 | Sảnh, phòng, kết nối, chat, âm thanh, bot luyện tập, snapshot đầu trận và cấu hình build | Mã trên nhánh week-3 |
+| Tuần 4 | Xử lý phím, độ khó và AI bot, chỉ số PvE, wave và boss, cửa hàng, biome | Build thành công, 91 kiểm tra đạt |
+| Tuần 5 | Đồng hồ và hòa khi hết giờ, chơi lại cùng phòng, bản đồ PvP đối xứng, vòng vẽ Canvas, nội suy từ xa, vòng báo bom và hiệu ứng nổ 500 ms | Build shared, client và server thành công. 103 kiểm tra đạt, 0 lỗi. Hai client cục bộ chơi hết trận và bắt đầu trận thứ hai |
+
+Ưu tiên tiếp theo là triển khai thử qua HTTPS và chạy PvP trên hai mạng. Chưa có kết quả nghiệm thu qua Internet, nối lại phiên hoặc đo mức cải thiện độ mượt. Xem tiêu chí chốt bản demo trong [TODO.md](TODO.md).
+
+## Chuẩn bị bản demo qua Internet
+
+Đã thêm proxy Socket.IO cùng địa chỉ trong Vite và Nginx. Build client và kiểm tra cấu hình Compose đạt. Hai client cục bộ qua Vite preview đã dùng WebSocket và polling, nhận cùng kết quả, chơi lại và cập nhật phòng khi một người ngắt kết nối. Đã build hai image Docker và chạy qua Nginx tại http://localhost:4387. Kiểm thử PvP qua Nginx đạt với WebSocket và polling, gồm chơi lại, ngắt kết nối và dọn phòng trống. PvE đã khởi tạo đợt 1 có quái. Còn kiểm tra HTTPS qua Internet và chơi PvE đến cửa hàng.
+
+Đã kiểm tra hồi quy chuyển đợt PvE ở tầng dịch vụ. Ca thử đi từ đợt 1 qua cửa hàng tới đợt 2, xác nhận giữ xu và giáp, dọn bom cũ và đưa người chơi về ô trống. Bộ kiểm thử đạt 113 kiểm tra, 0 lỗi. Chưa chơi trọn PvE trên trình duyệt.
+
+Bản HTTPS tạm đã qua kiểm thử PvP hai client với WebSocket và polling, gồm vào phòng, kết quả, chơi lại và ngắt kết nối. Hai client kiểm thử chạy từ cùng máy. Lượt chơi từ hai mạng độc lập vẫn cần xác nhận.
+
+## Kiểm thử qua trình duyệt sau khi đóng gói
+
+Đã sửa thanh đầu trang bị lệch kiểu CSS, bàn đấu bị cắt ở 1280 × 800 và bố cục phòng trên màn hẹp. Máy chủ giữ mỗi kết nối ở một phòng, chỉ bắt đầu khi mọi người sẵn sàng và lấy tên gửi chat từ danh sách thành viên. Quái PvE dùng đường đi ngắn nhất qua các ô đi được để vòng qua vật cản. Nginx cập nhật địa chỉ máy chủ trò chơi theo DNS của Docker.
+
+Hai tab Edge qua URL HTTPS đã chạy hết PvP, chơi lại, rời phòng và thử di chuyển, đặt bom trong PvE. Không ghi nhận lỗi JavaScript chưa xử lý trong lượt đó. Canvas vừa theo chiều cao ở 1280 × 800 và theo chiều ngang ở 640 px. Hai image Docker build thành công, cấu hình Nginx hợp lệ và bộ kiểm thử đạt 118 kiểm tra, 0 lỗi. Chưa có lượt chơi từ hai mạng độc lập hoặc lượt PvE chơi trọn bằng trình duyệt.
+
 ## 📅 Tổng quan lộ trình (Internship Roadmap)
 
 ```
@@ -40,7 +64,7 @@
 - [x] Tích hợp AI Bot tự động (di chuyển và đặt bom cạnh thùng gỗ).
 
 ### 🟡 Giai đoạn 3: Xây dựng Frontend & Virtual DOM HUD (Tuần 5 - 6)
-- [x] Xây dựng Client Game Engine Canvas 60 FPS (Vite + Canvas + Neon Grid).
+- [x] Xây dựng vòng vẽ Canvas bằng requestAnimationFrame. Chưa có số đo FPS cho bản này.
 - [x] Tích hợp WebSocket Client và đồng bộ Game Loop 20Hz từ Server.
 - [x] Thiết kế giao diện phòng chờ (Lobby), danh sách phòng, bảng điểm realtime bằng Virtual DOM.
 - [x] Xử lý Socket Race Condition & thanh hiển thị trạng thái kết nối máy chủ.

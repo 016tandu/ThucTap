@@ -47,6 +47,15 @@ stateDiagram-v2
 
 ---
 
+### Luật PvP hiện có trên nhánh week-5
+
+- Trận kéo dài tối đa 180 giây và hòa khi hết giờ. Nếu trước đó chỉ còn một người sống, người đó thắng. Nếu tất cả bị hạ cùng lượt xử lý, trận hòa.
+- Sau trận, thành viên có thể đưa cả phòng về trạng thái chờ. Người chơi sẵn sàng lại để bắt đầu trận mới mà giữ nguyên nhóm.
+- Bản đồ hiện có kích thước 15 × 13 và đối xứng theo hai trục. Bản 19 × 15 từng được thử riêng và chưa tích hợp vào nhánh này.
+- Vòng quanh bom báo phần thời gian còn trước khi nổ. Ô lửa còn hiển thị khoảng 500 ms. Máy chủ tính sát thương tại thời điểm nổ.
+
+Sudden death trong sơ đồ trên là đề xuất thiết kế. Bản hiện tại kết thúc hòa khi hết giờ.
+
 ## 4. ⚡ Giao thức mạng & Đồng bộ (Network Protocol)
 
 * **Server Tick Rate:** 20 Ticks/giây (50ms mỗi snapshot).
