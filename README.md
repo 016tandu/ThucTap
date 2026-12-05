@@ -62,4 +62,6 @@ Mặc định mở game tại `http://localhost:8080`. Nginx phục vụ client 
 
 Khi triển khai trên máy chủ, trỏ tên miền về máy đó và đặt reverse proxy HTTPS trước `127.0.0.1:8080`. Proxy ngoài cần chuyển cả HTTP và WebSocket cho `/socket.io/`. Có thể đổi địa chỉ bind và port HTTP qua `BOMBARENA_BIND_IP` và `BOMBARENA_HTTP_PORT`. Nếu triển khai client và server ở hai địa chỉ riêng, đặt `VITE_SERVER_URL` trước khi build client.
 
-Kiểm tra bằng hai thiết bị trên hai mạng Internet khác nhau. Vào cùng một phòng, chơi hết trận, đối chiếu người thắng và bắt đầu lại. Ngắt kết nối một người để kiểm tra phản hồi của phòng. Bản hiện tại gỡ người mất kết nối khỏi phòng và chưa khôi phục phiên đang chơi.
+Kiểm tra bằng hai thiết bị trên hai mạng Internet khác nhau. Vào cùng một phòng, chơi hết trận, đối chiếu người thắng và bắt đầu lại. Ngắt kết nối một người để kiểm tra phản hồi của phòng. Bản hiện tại giữ chỗ khoảng 12 giây khi đường truyền gián đoạn và khôi phục trận nếu phiên Socket.IO còn hiệu lực. Sau thời hạn này, người chơi quay về sảnh khi kết nối lại. Tải lại trang tạo phiên mới.
+
+Kiểm tra tự động luồng nối lại bằng `node apps/client/scripts/verify-recovery.mjs <URL>` khi server đã chạy. Script tạo hai client trong một phòng riêng, gây ngắt đường truyền và kiểm tra cả trường hợp nối lại kịp lẫn hết hạn.

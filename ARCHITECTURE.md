@@ -66,6 +66,10 @@ Dự án áp dụng mô hình **Client-Server Authoritative** thời gian thực
 - Canvas nhận ô nổ từ snapshot và giữ hiệu ứng 500 ms ở phía client. Sát thương vẫn được máy chủ áp dụng tại thời điểm nổ. Vòng quanh bom dùng thời gian còn lại để hiển thị cảnh báo.
 - Phòng hiện lưu trong bộ nhớ của tiến trình NestJS. Redis và PostgreSQL xuất hiện trong cấu hình Compose, chưa có luồng lưu phiên trận qua hai dịch vụ này.
 
+### Khôi phục đường truyền ngắn
+
+Socket.IO giữ thông tin phiên trong bộ nhớ tối đa khoảng 12 giây. Khi transport lỗi, server dừng hướng di chuyển và giữ thành viên. Khi client nối lại đúng phiên, server hủy lịch loại người chơi và gửi thông tin phòng cùng snapshot hiện tại. Khi hết hạn, server loại thành viên theo luật rời phòng. Snapshot đầu và cuối trận được gửi tin cậy, các tick giữa trận dùng gói volatile để hạn chế phát lại dữ liệu cũ. Tải lại trang hoặc khởi động lại server tạo phiên mới.
+
 ## 3. 🛡️ Cơ chế bảo mật & Chống gian lận (Anti-Cheat)
 * **Server-authoritative:** Server là nguồn dữ liệu duy nhất đáng tin cậy (Single Source of Truth).
 * **Input Rate Limiting:** Chặn spam packet từ client.

@@ -31,6 +31,7 @@ export function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [gameSnapshot, setGameSnapshot] = useState<GameSnapshot | null>(null);
   const [socketId, setSocketId] = useState<string>(() => socket.id || '');
+  const [shopResult, setShopResult] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(sounds.getMuted());
 
   const inputSeqRef = useRef(0);
@@ -51,15 +52,23 @@ export function App() {
     const onConnect = () => {
       setIsConnected(true);
       setSocketId(socket.id || '');
+      if (!socket.recovered) {
+        setCurrentRoom(null);
+        setGameSnapshot(null);
+        setChatMessages([]);
+        setScreen('LOBBY');
+      }
       socket.emit(WS_EVENTS.ROOM.LIST_REQUEST);
     };
 
     const onDisconnect = () => {
       setIsConnected(false);
-      setCurrentRoom(null);
-      setGameSnapshot(null);
-      setChatMessages([]);
-      setScreen('LOBBY');
+      if (!socket.active) {
+        setCurrentRoom(null);
+        setGameSnapshot(null);
+        setChatMessages([]);
+        setScreen('LOBBY');
+      }
     };
 
     const onRoomList = (list: RoomInfo[]) => {
@@ -121,10 +130,12 @@ export function App() {
         prevScoreRef.current = me.score;
       }
 
+      if (snapshot.pvePhase !== 'SHOP_PHASE') setShopResult(null);
       setGameSnapshot(snapshot);
     };
 
     const onShopUpdate = (res: { success: boolean; message: string }) => {
+      setShopResult(res.message);
       if (res.success) {
         sounds.playShopSuccess();
       } else {
@@ -206,7 +217,7 @@ export function App() {
   };
 
   const handleBuyShopItem = (itemId: string) => {
-    if (currentRoom) {
+    if (currentRoom && socket.connected) {
       socket.emit(WS_EVENTS.PVE.SHOP_BUY, { roomId: currentRoom.id, itemId });
     }
   };
@@ -242,27 +253,30 @@ export function App() {
     setIsMuted(muted);
   };
 
+  const shopOpen = gameSnapshot?.gameMode === 'PVE' && gameSnapshot.pvePhase === 'SHOP_PHASE';
+
   // Keyboard controls during GAME screen
   const sendInput = useCallback(
     (direction: Direction, placeBomb: boolean) => {
-      if (screen !== 'GAME' || !currentRoom) return;
-      if (placeBomb) {
+      if (screen !== 'GAME' || !currentRoom || !socket.connected) return;
+      const plant = placeBomb && !shopOpen;
+      if (plant) {
         sounds.playBombPlant();
       }
       socket.emit(WS_EVENTS.GAME.PLAYER_INPUT, {
         roomId: currentRoom.id,
         input: {
           direction,
-          placeBomb,
+          placeBomb: plant,
           seq: ++inputSeqRef.current,
         },
       });
     },
-    [screen, currentRoom],
+    [screen, currentRoom, shopOpen],
   );
 
   useEffect(() => {
-    if (screen !== 'GAME') return;
+    if (screen !== 'GAME' || !isConnected) return;
 
     inputHandler.start((direction, placeBomb) => {
       sendInput(direction, placeBomb);
@@ -271,7 +285,7 @@ export function App() {
     return () => {
       inputHandler.stop();
     };
-  }, [screen, sendInput]);
+  }, [screen, sendInput, isConnected]);
 
   return (
     <div className="app-root">
@@ -285,7 +299,7 @@ export function App() {
         <div className="header-meta">
           <div className={`status-pill ${isConnected ? 'online' : 'offline'}`} role="status">
             <span className="dot" aria-hidden="true" />
-            {isConnected ? 'Đã kết nối' : 'Mất kết nối'}
+            {isConnected ? 'Đã kết nối' : socket.active ? 'Đang kết nối lại' : 'Mất kết nối'}
           </div>
 
           <button
@@ -338,11 +352,13 @@ export function App() {
           <GameCanvas snapshot={gameSnapshot} currentUserId={socket.id || socketId} />
 
           {/* Inter-Wave Shop Modal */}
-          {gameSnapshot?.gameMode === 'PVE' && gameSnapshot?.pvePhase === 'SHOP_PHASE' && (
+          {shopOpen && gameSnapshot && !gameSnapshot.isGameOver && (
             <ShopModal
               countdown={gameSnapshot.shopCountdown || 0}
               player={gameSnapshot.players[socket.id || socketId]}
               onBuyItem={handleBuyShopItem}
+              isConnected={isConnected}
+              result={shopResult}
             />
           )}
         </div>

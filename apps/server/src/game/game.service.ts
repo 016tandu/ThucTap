@@ -203,6 +203,15 @@ export class GameService {
     return true;
   }
 
+  getPlayerRoom(playerId: string): InternalRoom | undefined {
+    return Array.from(this.rooms.values()).find((room) => room.players.has(playerId));
+  }
+
+  getCurrentSnapshot(roomId: string): GameSnapshot | null {
+    const room = this.rooms.get(roomId);
+    return room && room.status !== 'WAITING' ? this.createSnapshot(room) : null;
+  }
+
   removePlayer(playerId: string, onlyRoomId?: string): { roomId: string | null; wasHost: boolean } {
     for (const [roomId, room] of this.rooms.entries()) {
       if (onlyRoomId && roomId !== onlyRoomId) continue;
@@ -330,7 +339,8 @@ export class GameService {
     player.direction = input.direction;
 
     // Place Bomb
-    if (input.placeBomb && player.bombCount < player.maxBombs) {
+    const canPlant = room.gameMode === 'PVP' || room.pvePhase === 'WAVE_ACTIVE';
+    if (canPlant && input.placeBomb && player.bombCount < player.maxBombs) {
       const tileX = Math.round(player.x);
       const tileY = Math.round(player.y);
 
@@ -424,12 +434,12 @@ export class GameService {
   ): { success: boolean; message: string; updatedStats?: Partial<PlayerState> } {
     const room = this.rooms.get(roomId);
     if (!room) return { success: false, message: 'Phòng không tồn tại!' };
-    if (room.pvePhase !== 'SHOP_PHASE') {
+    if (room.status !== 'PLAYING' || room.pvePhase !== 'SHOP_PHASE') {
       return { success: false, message: 'Cửa hàng chỉ mở trong đợt chuyển giao Inter-Wave!' };
     }
 
     const player = room.players.get(playerId);
-    if (!player) return { success: false, message: 'Người chơi không hợp lệ!' };
+    if (!player?.isAlive) return { success: false, message: 'Người chơi đã bị hạ hoặc không có trong phòng.' };
 
     return this.pveWaveService.processShopPurchase(player, itemId);
   }

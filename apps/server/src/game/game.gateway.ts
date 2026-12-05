@@ -17,7 +17,11 @@ import {
   type GameMode,
 } from '@bombarena/shared';
 
+const RECOVERY_WINDOW_MS = 12_000;
+const recoverableReasons = new Set(['transport error', 'transport close', 'forced close', 'ping timeout']);
+
 @WebSocketGateway({
+  connectionStateRecovery: { maxDisconnectionDuration: RECOVERY_WINDOW_MS, skipMiddlewares: false },
   cors: {
     origin: '*',
   },
@@ -26,15 +30,48 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
+  private readonly pendingRemoval = new Map<string, NodeJS.Timeout>();
+  private readonly recoverableDisconnects = new WeakSet<Socket>();
+
   constructor(private readonly gameService: GameService) {}
 
   handleConnection(client: Socket) {
-    console.log(`[Socket Connected] ID: ${client.id}`);
+    client.once('disconnecting', (reason) => {
+      if (recoverableReasons.has(reason)) this.recoverableDisconnects.add(client);
+    });
+
+    if (!client.recovered) return;
+    clearTimeout(this.pendingRemoval.get(client.id));
+    this.pendingRemoval.delete(client.id);
+    const room = this.gameService.getPlayerRoom(client.id);
+    if (!room) {
+      for (const name of client.rooms) if (name !== client.id) void client.leave(name);
+      client.emit(WS_EVENTS.ROOM.STATE_UPDATE, null);
+      return;
+    }
+
+    client.emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(room.id));
+    const snapshot = this.gameService.getCurrentSnapshot(room.id);
+    if (snapshot) client.emit(WS_EVENTS.GAME.STATE_SNAPSHOT, snapshot);
   }
 
   handleDisconnect(client: Socket) {
-    console.log(`[Socket Disconnected] ID: ${client.id}`);
-    const { roomId } = this.gameService.removePlayer(client.id);
+    const player = this.gameService.getPlayerRoom(client.id)?.players.get(client.id);
+    if (player && this.recoverableDisconnects.has(client)) {
+      player.direction = 'NONE';
+      player.slideVelocity = undefined;
+      const timer = setTimeout(() => this.removeDisconnectedPlayer(client.id), RECOVERY_WINDOW_MS);
+      timer.unref();
+      this.pendingRemoval.set(client.id, timer);
+      return;
+    }
+
+    this.removeDisconnectedPlayer(client.id);
+  }
+
+  private removeDisconnectedPlayer(playerId: string) {
+    this.pendingRemoval.delete(playerId);
+    const { roomId } = this.gameService.removePlayer(playerId);
     if (roomId) {
       this.server.to(roomId).emit(WS_EVENTS.ROOM.STATE_UPDATE, this.gameService.getRoomInfo(roomId));
     }
@@ -170,7 +207,10 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     if (!this.gameService.canStartGame(payload.roomId)) return;
 
     const started = this.gameService.startGame(payload.roomId, (snapshot) => {
-      this.server.to(payload.roomId).emit(WS_EVENTS.GAME.STATE_SNAPSHOT, snapshot);
+      const room = this.server.to(payload.roomId);
+      // Keep the initial and final state recoverable without replaying every intermediate tick.
+      const delivery = snapshot.tick === 0 || snapshot.isGameOver ? room : room.volatile;
+      delivery.emit(WS_EVENTS.GAME.STATE_SNAPSHOT, snapshot);
     });
 
     if (started) {

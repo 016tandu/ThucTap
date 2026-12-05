@@ -56,10 +56,11 @@ interface ShopModalProps {
   countdown: number;
   player: PlayerState | undefined;
   onBuyItem: (itemId: string) => void;
-  onClose?: () => void;
+  isConnected: boolean;
+  result: string | null;
 }
 
-export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyItem }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyItem, isConnected, result }) => {
   const coins = player?.coins ?? 0;
 
   return (
@@ -95,10 +96,14 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyIt
           </div>
         )}
 
+        {result && <p className="shop-subtitle" role="status">{result}</p>}
+
         {/* Item Grid */}
         <div className="shop-items-grid">
           {CLIENT_SHOP_ITEMS.map((item) => {
             const canAfford = coins >= item.cost;
+            const canBuy = isConnected && !!player?.isAlive && canAfford;
+            const label = !isConnected ? 'Mất kết nối' : !player?.isAlive ? 'Đã bị hạ' : canAfford ? 'Mua' : 'Thiếu xu';
 
             return (
               <div key={item.id} className={`shop-item-card ${canAfford ? 'affordable' : 'unaffordable'}`}>
@@ -110,11 +115,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, player, onBuyIt
                 <div className="shop-item-action">
                   <span className="shop-item-price">💰 {item.cost} Xu</span>
                   <button
-                    className={`btn btn-shop-buy ${canAfford ? 'btn-buy-active' : 'btn-buy-disabled'}`}
-                    disabled={!canAfford}
+                    className={`btn btn-shop-buy ${canBuy ? 'btn-buy-active' : 'btn-buy-disabled'}`}
+                    disabled={!canBuy}
                     onClick={() => onBuyItem(item.id)}
                   >
-                    {canAfford ? 'Mua Ngay' : 'Thiếu Xu'}
+                    {label}
                   </button>
                 </div>
               </div>

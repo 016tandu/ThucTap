@@ -76,6 +76,7 @@ export class InputHandler {
   }
 
   private handleKeyDown(e: KeyboardEvent) {
+    if (e.code === 'Space' && e.target instanceof HTMLButtonElement) return;
     const controlledKeys = [
       'ArrowUp',
       'ArrowDown',

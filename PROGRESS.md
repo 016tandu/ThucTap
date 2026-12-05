@@ -28,6 +28,14 @@ Bản HTTPS tạm đã qua kiểm thử PvP hai client với WebSocket và polli
 
 Hai tab Edge qua URL HTTPS đã chạy hết PvP, chơi lại, rời phòng và thử di chuyển, đặt bom trong PvE. Không ghi nhận lỗi JavaScript chưa xử lý trong lượt đó. Canvas vừa theo chiều cao ở 1280 × 800 và theo chiều ngang ở 640 px. Hai image Docker build thành công, cấu hình Nginx hợp lệ và bộ kiểm thử đạt 118 kiểm tra, 0 lỗi. Chưa có lượt chơi từ hai mạng độc lập hoặc lượt PvE chơi trọn bằng trình duyệt.
 
+## Tuần 6. Nối lại và cửa hàng PvE
+
+- Khôi phục ngắt kết nối ngắn trong cửa sổ 12 giây. Server giữ chỗ, dừng di chuyển và gửi trạng thái mới khi phiên quay lại. Khi hết hạn, server loại người chơi và xử lý kết quả PvP.
+- Cửa hàng hiển thị phản hồi của server, vô hiệu hóa mua khi mất kết nối hoặc người chơi bị hạ. PvE chặn đặt bom mới trong pha cửa hàng và chuẩn bị đợt. Phím Space trên nút có focus kích hoạt nút.
+- Build client và server đạt. Bộ kiểm thử tự động đạt 120 kiểm tra, 0 lỗi. Mã kiểm thử nối lại nằm tại `apps/client/scripts/verify-recovery.mjs`.
+
+Docker build và kiểm tra Nginx đạt. Script qua link HTTPS công khai xác nhận bốn kết quả: giữ chỗ và dừng di chuyển, nối lại đúng người chơi, xử lý hết hạn và tạo phiên mới khi đã hết hạn. Hai client kiểm thử chạy từ cùng máy.
+
 ## 📅 Tổng quan lộ trình (Internship Roadmap)
 
 ```
