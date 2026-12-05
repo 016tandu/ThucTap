@@ -10,7 +10,7 @@ export class InputHandler {
   private onInput: InputCallback | null = null;
   private lastSentDirection: Direction = 'NONE';
   private lastSendTime = 0;
-  private spacePressed = false;
+  private bombQueued = false;
   private spaceHandled = false;
 
   // Tần suất kiểm tra và gửi vector di chuyển liên tục trong 60 FPS loop (ms)
@@ -34,7 +34,7 @@ export class InputHandler {
     this.keyOrder = [];
     this.lastSentDirection = 'NONE';
     this.lastSendTime = 0;
-    this.spacePressed = false;
+    this.bombQueued = false;
     this.spaceHandled = false;
 
     window.addEventListener('keydown', this.handleKeyDown, { passive: false });
@@ -67,6 +67,8 @@ export class InputHandler {
   }
 
   private handleBlur() {
+    this.bombQueued = false;
+    this.spaceHandled = false;
     this.activeKeys.clear();
     this.keyOrder = [];
     if (this.lastSentDirection !== 'NONE' && this.onInput) {
@@ -95,7 +97,7 @@ export class InputHandler {
 
     if (e.code === 'Space') {
       if (!this.spaceHandled) {
-        this.spacePressed = true;
+        this.bombQueued = true;
         this.spaceHandled = true;
       }
       return;
@@ -110,7 +112,6 @@ export class InputHandler {
 
   private handleKeyUp(e: KeyboardEvent) {
     if (e.code === 'Space') {
-      this.spacePressed = false;
       this.spaceHandled = false;
       return;
     }
@@ -151,9 +152,9 @@ export class InputHandler {
     if (!this.isRunning) return;
 
     const currentDirection = this.getCurrentDirection();
-    const shouldPlaceBomb = this.spacePressed;
-    if (this.spacePressed) {
-      this.spacePressed = false; // Tiêu thụ lệnh đặt bom
+    const shouldPlaceBomb = this.bombQueued;
+    if (this.bombQueued) {
+      this.bombQueued = false; // Tiêu thụ lệnh đặt bom
     }
 
     const directionChanged = currentDirection !== this.lastSentDirection;

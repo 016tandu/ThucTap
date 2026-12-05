@@ -18,7 +18,7 @@ Phạm vi ưu tiên là một trận PvP trên trình duyệt desktop. Hai ngư�
 - [x] Mở bản HTTPS tạm qua Cloudflare Quick Tunnel. Hai client kiểm thử qua URL công khai, một dùng WebSocket và một dùng polling, đã vào cùng phòng, nhận cùng kết quả và chơi lại.
 - [ ] Nghiệm thu PvP trên hai mạng Internet. Chạy vào phòng, đặt bom, kết thúc và chơi lại. Thử một lần ngắt mạng để kiểm tra trạng thái giao diện và cách trở lại sảnh. Hoàn thiện nối lại đúng trận nếu cần cho phạm vi nghiệm thu.
 - [x] Thử PvE qua Socket.IO trên bản Docker HTTPS. Đã dùng input thật để đặt bom, dọn đợt 1, mua hồi máu và sang đợt 2 với số dư đúng.
-- [ ] Thử lại cùng luồng qua giao diện trình duyệt để nghiệm thu nút mua và hiển thị kết quả. Ghi URL, phiên bản và kết quả kiểm thử khi chốt báo cáo.
+- [x] Nghiệm thu luồng PvE qua Chromium trên URL HTTPS. Đã đặt bom, qua đợt 1, mua hồi máu bằng Space, thấy kết quả mua và sang đợt 2 với đúng số dư.
 
 Dự trù 2–4 ngày làm việc cho bản demo nếu sẵn môi trường triển khai và người thử trên mạng thứ hai. Dự trù 5–8 ngày làm việc tổng cộng nếu cần thêm nối lại đúng trận, kiểm thử mạng xấu và một vòng cân PvE. Chốt ngày phát hành sau khi xác nhận được môi trường. Tài khoản, bảng xếp hạng, cân đủ 20 đợt và kiểm thử tải lớn xếp sau bản demo.
 

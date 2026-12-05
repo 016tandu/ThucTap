@@ -42,6 +42,12 @@ Docker build và kiểm tra Nginx đạt. Script qua link HTTPS công khai xác 
 
 Đã khôi phục bản demo sau khi Docker dừng. Profile preview trong Compose khởi tạo tunnel HTTPS và cấp URL mới. Chạy lại bốn ca nối lại trên URL mới đều đạt.
 
+### Nghiệm thu giao diện qua Chromium
+
+Build toàn bộ workspace thành công. Bộ kiểm thử đạt 123 kiểm tra và script nối lại qua HTTPS đạt cả bốn ca. Chromium trong Docker chạy qua URL HTTPS đã xác nhận hai client cùng kết quả PvP và chơi lại được. Bàn đấu vừa ở 1280 × 800. Cũng đã chơi PvE bằng input bàn phím, nhận thưởng, mua hồi máu bằng Space và sang đợt 2 với số dư đúng.
+
+Trong lượt đầu, nút bắt đầu co giãn liên tục và thao tác Space rất ngắn có thể bị bỏ qua giữa hai khung hình. Đã bỏ hiệu ứng đổi kích thước nút và giữ lệnh đặt bom đến khi vòng đọc phím xử lý. Lượt chạy lại qua cả hai chế độ không ghi nhận ngoại lệ JavaScript. Hai client trình duyệt dùng cùng một máy, chưa nghiệm thu từ hai mạng độc lập.
+
 ## 📅 Tổng quan lộ trình (Internship Roadmap)
 
 ```
