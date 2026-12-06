@@ -39,8 +39,8 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
       {/* Hero Banner */}
       <div className="hero-banner">
         <div className="hero-content">
-          <h2>ĐẤU TRƯỜNG ĐẶT BOM MULTIPLAYER</h2>
-          <p>Trải nghiệm chiến đấu thời gian thực 60 FPS - Đồng bộ Server-Authoritative 20Hz</p>
+          <h2>Vào đấu trường</h2>
+          <p>Tạo phòng mới hoặc tham gia một phòng đang chờ.</p>
         </div>
         <div className="player-input-card">
           <span className="input-label">Nickname của bạn:</span>
