@@ -77,3 +77,11 @@ docker compose logs tunnel
 Lấy URL `trycloudflare.com` trong log sau khi tunnel báo kết nối thành công. Dùng URL đó để mở game và kiểm tra từ hai mạng. URL mới có thể được cấp khi tunnel khởi động lại. Dừng chia sẻ bằng `docker compose --profile preview stop tunnel`. Hai container game vẫn chạy cục bộ.
 
 Sau khi có URL, kiểm tra nhanh nối lại bằng `node apps/client/scripts/verify-recovery.mjs <URL>`. Script dùng hai client trên cùng máy. Lượt nghiệm thu hai mạng vẫn cần hai thiết bị trên hai kết nối độc lập.
+
+### Triển khai bản báo cáo lên Render
+
+[Triển khai BombArena Online trên Render](https://render.com/deploy?repo=https://github.com/016tandu/ThucTap/tree/week-6)
+
+Blueprint trong `render.yaml` dùng một web service gói miễn phí. NestJS phục vụ bản client đã build, endpoint `/health` và Socket.IO cùng địa chỉ. Sau khi service báo Live, dùng URL HTTPS của service để mở trò chơi. URL trong nút triển khai ở trên mở phần tạo service.
+
+Trước khi in mã QR, mở URL sản phẩm, kiểm tra `/health` rồi chạy `node apps/client/scripts/verify-recovery.mjs <URL>`. Gói miễn phí có thể mất thời gian khởi động sau một thời gian không truy cập.
