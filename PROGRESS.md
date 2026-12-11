@@ -94,7 +94,7 @@ Trong lượt đầu, nút bắt đầu co giãn liên tục và thao tác Space
 ### 🟡 Giai đoạn 4: Tối ưu mạng & Hoàn thiện tính năng (Tuần 7 - 8)
 - [ ] Cài đặt Client Prediction & Server Reconciliation (giảm giật lag mạng).
 - [x] Thêm tính năng Chat realtime trong phòng và hiệu ứng âm thanh / vfx.
-- [ ] Xử lý sự cố rớt mạng và cơ chế Reconnect vào trận.
+- [x] Khôi phục phiên ngắn và xử lý hết hạn. Đã kiểm thử trên một máy qua Socket.IO.
 - [ ] Kiểm thử hiệu năng (Stress test số lượng client kết nối đồng thời).
 - [x] **Cải thiện AI Bot: Thêm lựa chọn độ khó (Easy / Medium / Hard) và UI cho host.**
 - [x] Cải thiện nút “All Ready – Start” để phản hồi ngay khi tất cả người chơi sẵn sàng.
@@ -110,3 +110,10 @@ Trong lượt đầu, nút bắt đầu co giãn liên tục và thao tác Space
 - [ ] Triển khai trực tuyến lên Render / Railway / Vercel.
 - [ ] Viết tài liệu báo cáo thực tập tốt nghiệp (Chương 1: Tổng quan, Chương 2: Phân tích thiết kế, Chương 3: Hiện thực, Chương 4: Đánh giá).
 - [ ] Chuẩn bị slide trình chiếu và kịch bản demo cho Giảng viên & Doanh nghiệp.
+
+### Tuần 7 — Kiểm thử tích hợp trên bản build
+
+- Chạy hồi quy bằng `pnpm test` sau khi build.
+- Dùng `apps/client/scripts/verify-smoke.mjs` để kiểm tra HTTP, sảnh/socket, snapshot hai client và xử lý rời phòng.
+- Chạy `apps/client/scripts/verify-recovery.mjs` để kiểm tra giữ phiên, nối lại và hết hạn.
+- CI chạy hai kịch bản trên một tiến trình NestJS phục vụ bản build. Phạm vi là kiểm thử chức năng trong một máy, chưa đo tải hoặc độ trễ liên mạng.

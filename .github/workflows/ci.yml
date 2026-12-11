@@ -42,3 +42,18 @@ jobs:
 
       - name: Run Automated Verification Tests
         run: pnpm test
+
+      - name: Verify Game Deployment and Reconnect
+        env:
+          PORT: '4107'
+        run: |
+          node apps/server/dist/main.js > smoke-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          endpoint="http://127.0.0.1:$PORT"
+          if ! curl --fail --silent --retry 20 --retry-connrefused --retry-delay 1 "$endpoint/health"; then
+            cat smoke-server.log
+            exit 1
+          fi
+          node apps/client/scripts/verify-smoke.mjs "$endpoint"
+          node apps/client/scripts/verify-recovery.mjs "$endpoint"
