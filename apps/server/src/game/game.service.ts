@@ -787,12 +787,13 @@ export class GameService {
       const canShoot = monster.type === 'RANGED' && distance <= 5 && (dx === 0 || dy === 0) &&
         Array.from({ length: Math.max(0, distance - 1) }, (_, i) => i + 1)
           .every(i => this.canWalkOn(room, monster.x + Math.sign(dx) * i, monster.y + Math.sign(dy) * i));
-      if (canShoot || (monster.type === 'KAMIKAZE' && distance <= 1)) {
+      const beginnerStrike = room.wave <= 3 && monster.type === 'MELEE' && distance <= 1;
+      if (canShoot || beginnerStrike || (monster.type === 'KAMIKAZE' && distance <= 1)) {
         if (now - monster.lastAttackAt >= monster.attackCooldown) {
           monster.lastAttackAt = now;
           monster.attackCue = monster.type === 'KAMIKAZE'
             ? { x: monster.x, y: monster.y, resolvesAt: now + 950 }
-            : { x: target.x, y: target.y, resolvesAt: now + 650 };
+            : { x: target.x, y: target.y, resolvesAt: now + (beginnerStrike ? 750 : 650) };
         }
       } else if (distance <= 1) {
         if (now - monster.lastAttackAt >= monster.attackCooldown) {
@@ -1063,8 +1064,9 @@ export class GameService {
     for (const cell of cells) {
       for (const player of room.players.values()) {
         if (player.isAlive && Math.round(player.x) === cell.x && Math.round(player.y) === cell.y) {
+          const selfDamage = room.wave === 1 ? 12 : 25;
           const damage = room.gameMode === 'PVP' ? 50 :
-            bomb.ownerId === room.boss?.id ? 26 : bomb.ownerId === player.id ? 25 : 12;
+            bomb.ownerId === room.boss?.id ? 26 : bomb.ownerId === player.id ? selfDamage : 12;
           player.takeDamage(damage, room.gameMode === 'PVP');
         }
       }

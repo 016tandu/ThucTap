@@ -345,6 +345,12 @@ const hpBeforeDodge = runner.hp;
 runner.y = 2;
 navigation.updateMonstersAI(routeRoom, [runner], aimTime + 1000);
 assert(runner.hp === hpBeforeDodge && !archer.attackCue, 'A player can dodge the ranged attack by leaving the marked tile');
+const beginnerMelee = new Monster('beginner-melee', 'MELEE', 2, 1);
+routeRoom.wave = 1;
+routeRoom.monsters = [beginnerMelee];
+runner.y = 1;
+navigation.updateMonstersAI(routeRoom, [runner], aimTime);
+assert(beginnerMelee.attackCue && runner.hp === hpBeforeDodge, 'An early melee hit gives the player a reaction window');
 
 console.log('\n======================================================');
 const campaign = new GameService(waveService);

@@ -4,7 +4,7 @@ Chủ phòng chọn PvE và chờ các thành viên báo sẵn sàng. Máy chủ
 
 Cửa hàng mở đến khi tất cả thành viên còn sống bấm **Tiếp tục**. Người đã sẵn sàng có thể đổi ý khi đang chờ đồng đội. Bom còn trên sân được dọn lúc cửa hàng mở.
 
-Quái bắn xa cần đường ngắm thông thoáng, đánh dấu ô đích trước khi bắn. Quái tự nổ đánh dấu ô sát thương trước khi phát nổ. Quái nhanh và tinh anh có thể đổi đường khi nhận diện bom sắp nổ. Boss tìm đường trên lưới để tiếp cận người chơi.
+Quái bắn xa cần đường ngắm thông thoáng, đánh dấu ô đích trước khi bắn. Quái tự nổ đánh dấu ô sát thương trước khi phát nổ. Quái cận chiến trong ba đợt đầu cũng báo ô sắp trúng. Quái nhanh và tinh anh có thể đổi đường khi nhận diện bom sắp nổ. Boss tìm đường trên lưới để tiếp cận người chơi.
 
 | Đợt | Thủ lĩnh | Tạo hình | Cơ chế |
 | --- | --- | --- | --- |
