@@ -56,6 +56,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       frame = requestAnimationFrame(draw);
       const snapshot = snapshotRef.current;
       if (!snapshot) return;
+      if (snapshot === latest && snapshot.isGameOver && !defeatedBoss && blastEffects.size === 0) return;
 
       const deltaTime = lastFrame === 0 ? 0 : Math.min(0.05, (frameTime - lastFrame) / 1000);
       lastFrame = frameTime;
