@@ -680,9 +680,19 @@ export class GameService {
         Math.floor(GAME_CONSTANTS.MAP_WIDTH / 2),
         Math.floor(GAME_CONSTANTS.MAP_HEIGHT / 2),
       );
+      if (room.boss) {
+        for (let y = room.boss.y; y < room.boss.y + room.boss.height; y++) {
+          for (let x = room.boss.x; x < room.boss.x + room.boss.width; x++) {
+            room.map[y][x] = TileType.EMPTY;
+          }
+        }
+      }
     } else {
       room.boss = null;
     }
+    room.sandstormActive = false;
+    room.sandstormExpiresAt = undefined;
+    room.nuclearWarning = null;
   }
 
   private updateMonstersAI(
@@ -777,11 +787,16 @@ export class GameService {
     switch (action) {
       case 'SPAWN_MINIONS': {
         const count = (p?.count as number) || 3;
-        for (let i = 0; i < count; i++) {
-          const spawnX = Math.min(GAME_CONSTANTS.MAP_WIDTH - 2, Math.max(1, Math.round(boss.x + (i - 1))));
-          const spawnY = Math.min(GAME_CONSTANTS.MAP_HEIGHT - 2, Math.max(1, Math.round(boss.y + 1)));
-          room.monsters.push(new Monster(`boss_minion_${Date.now()}_${i}`, 'MELEE', spawnX, spawnY));
-        }
+        const occupied = [...alivePlayers, ...room.monsters.filter((monster) => monster.isAlive)];
+        const positions = room.map.flatMap((row, y) => row.flatMap((_, x) => {
+          const distance = Math.abs(x - boss.x) + Math.abs(y - boss.y);
+          return distance > 0 && distance <= 3 && this.canWalkOn(room, x, y) &&
+            !occupied.some((entity) => entity.x === x && entity.y === y)
+            ? [{ x, y, distance }] : [];
+        })).sort((a, b) => a.distance - b.distance);
+        positions.slice(0, count).forEach(({ x, y }, index) => {
+          room.monsters.push(new Monster(`boss_minion_${now}_${index}`, 'MELEE', x, y));
+        });
         break;
       }
       case 'STUN_PLAYERS': {
@@ -832,9 +847,29 @@ export class GameService {
         }
         // Gây sát thương người chơi đứng trong vùng lửa
         for (const player of alivePlayers) {
-          if (Math.abs(player.x - cx) <= 2 && Math.abs(player.y - cy) <= 2) {
+          const dx = Math.abs(player.x - cx);
+          const dy = Math.abs(player.y - cy);
+          if ((dx === 0 && dy <= 2) || (dy === 0 && dx <= 2)) {
             player.takeDamage(40, false);
           }
+        }
+        break;
+      }
+      case 'INFERNO_BOMB_RAIN': {
+        const targets = alivePlayers.flatMap(({ x, y }) =>
+          [[x + 1, y], [x, y + 1]].map(([tx, ty]) => ({ x: Math.round(tx), y: Math.round(ty) })),
+        );
+        for (const { x, y } of targets) {
+          if (!this.canWalkOn(room, x, y)) continue;
+          room.bombs.push({
+            id: `${boss.id}-${now}-${x}-${y}`,
+            ownerId: boss.id,
+            x,
+            y,
+            range: 2,
+            plantedAt: now,
+            explodeAt: now + GAME_CONSTANTS.BOMB_TIMER_MS,
+          });
         }
         break;
       }
@@ -937,7 +972,7 @@ export class GameService {
       }
 
       // 3. Sát thương lên Boss (PvE)
-      if (room.boss && room.boss.isAlive) {
+      if (room.boss && room.boss.isAlive && bomb.ownerId !== room.boss.id) {
         if (
           cell.x >= Math.floor(room.boss.x) &&
           cell.x < Math.floor(room.boss.x) + room.boss.width &&

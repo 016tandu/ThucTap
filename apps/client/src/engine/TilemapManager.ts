@@ -1,3 +1,4 @@
+import { drawBossArt } from './BossArt';
 import {
   GAME_CONSTANTS,
   TileType,
@@ -16,6 +17,10 @@ export interface TerrainEffect {
 export class TilemapManager {
   private tileSize = GAME_CONSTANTS.TILE_SIZE;
   private animationTimer: number = 0;
+  private staticMap?: HTMLCanvasElement;
+  private mapSource?: number[][];
+  private cachedBiome?: BiomeType;
+  private animatedTiles: { tile: number; px: number; py: number }[] = [];
 
   public update(deltaTime: number) {
     this.animationTimer += deltaTime;
@@ -48,8 +53,35 @@ export class TilemapManager {
     map: number[][],
     biome: BiomeType = 'VILLAGE',
   ) {
+    if (this.mapSource !== map) {
+      const previous = this.mapSource;
+      const matches = previous && this.cachedBiome === biome && previous.length === map.length &&
+        map.every((row, y) => row.length === previous[y].length &&
+          row.every((tile, x) => tile === previous[y][x]));
+      if (!matches) this.cacheMap(map, biome);
+      this.mapSource = map;
+    } else if (this.cachedBiome !== biome) {
+      this.cacheMap(map, biome);
+    }
+
+    if (this.staticMap) ctx.drawImage(this.staticMap, 0, 0);
+    for (const { tile, px, py } of this.animatedTiles) {
+      if (tile === TileType.BUSH) this.drawBush(ctx, px, py);
+      else this.drawQuicksand(ctx, px, py);
+    }
+  }
+
+  private cacheMap(map: number[][], biome: BiomeType) {
     const height = map.length;
     const width = map[0]?.length || 0;
+    const canvas = this.staticMap ?? document.createElement('canvas');
+    canvas.width = width * this.tileSize;
+    canvas.height = height * this.tileSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    this.staticMap = canvas;
+    this.cachedBiome = biome;
+    this.animatedTiles = [];
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
@@ -65,10 +97,8 @@ export class TilemapManager {
           this.drawHardWall(ctx, px, py, biome);
         } else if (tile === TileType.SOFT_BOX) {
           this.drawSoftBox(ctx, px, py, biome);
-        } else if (tile === TileType.BUSH) {
-          this.drawBush(ctx, px, py);
-        } else if (tile === TileType.QUICKSAND) {
-          this.drawQuicksand(ctx, px, py);
+        } else if (tile === TileType.BUSH || tile === TileType.QUICKSAND) {
+          this.animatedTiles.push({ tile, px, py });
         } else if (tile === TileType.ICE_SLIDE) {
           this.drawIceSlide(ctx, px, py);
         }
@@ -439,79 +469,30 @@ export class TilemapManager {
   /**
    * Vẽ Boss Độc Đáo (Boss Entity)
    */
-  public drawBoss(ctx: CanvasRenderingContext2D, boss: BossEntity) {
+  public drawBoss(ctx: CanvasRenderingContext2D, boss: BossEntity, reducedMotion: boolean) {
     if (!boss.isAlive) return;
-
-    const px = boss.x * this.tileSize;
-    const py = boss.y * this.tileSize;
-    const width = (boss.width || 2) * this.tileSize;
-    const height = (boss.height || 2) * this.tileSize;
-
+    const width = boss.width * this.tileSize;
+    const height = boss.height * this.tileSize;
     ctx.save();
-    ctx.translate(px, py);
+    ctx.translate(boss.x * this.tileSize, boss.y * this.tileSize);
+    ctx.save();
+    ctx.scale(width / 100, height / 100);
+    drawBossArt(ctx, boss, reducedMotion ? 0 : this.animationTimer);
+    ctx.restore();
 
-    // Hào quang Boss (Aura)
-    const auraPulse = Math.sin(this.animationTimer * 5) * 4;
-    let auraColor = 'rgba(239, 68, 68, 0.3)';
-    let title = boss.name;
-
-    switch (boss.type) {
-      case 'FOREST_KING':
-        auraColor = 'rgba(34, 197, 94, 0.35)';
-        break;
-      case 'DESERT_SERPENT':
-        auraColor = 'rgba(234, 179, 8, 0.35)';
-        break;
-      case 'FROST_GOLEM':
-        auraColor = 'rgba(56, 189, 248, 0.4)';
-        break;
-      case 'INFERNO_TITAN':
-        auraColor = 'rgba(239, 68, 68, 0.45)';
-        break;
-      case 'VOID_OVERLORD':
-        auraColor = 'rgba(168, 85, 247, 0.5)';
-        break;
-    }
-
-    ctx.fillStyle = auraColor;
-    ctx.beginPath();
-    ctx.arc(width / 2, height / 2, width / 2 + 10 + auraPulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Thân Boss
-    ctx.fillStyle = '#1e1b4b';
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(4, 4, width - 8, height - 8, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    // Biểu tượng trung tâm theo Boss
-    ctx.font = `${width * 0.4}px sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    let bossEmoji = '👹';
-    if (boss.type === 'FOREST_KING') bossEmoji = '🌲';
-    if (boss.type === 'DESERT_SERPENT') bossEmoji = '🐍';
-    if (boss.type === 'FROST_GOLEM') bossEmoji = '❄️';
-    if (boss.type === 'INFERNO_TITAN') bossEmoji = '🔥';
-    if (boss.type === 'VOID_OVERLORD') bossEmoji = '🌌';
-
-    ctx.fillText(bossEmoji, width / 2, height / 2);
-
-    // Tên Boss
     ctx.font = 'bold 12px sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(title, width / 2, -10);
-
-    // Kỹ năng đang cast nếu có
+    ctx.strokeStyle = '#101624';
+    ctx.lineWidth = 4;
+    ctx.strokeText(boss.name, width / 2, -8);
+    ctx.fillText(boss.name, width / 2, -8);
     if (boss.currentSkill) {
-      ctx.fillStyle = '#f87171';
-      ctx.font = 'italic 11px sans-serif';
-      ctx.fillText(`⚡ ${boss.currentSkill}`, width / 2, height + 16);
+      ctx.fillStyle = '#ffe29b';
+      ctx.strokeText(boss.currentSkill, width / 2, height + 12);
+      ctx.fillText(boss.currentSkill, width / 2, height + 12);
     }
-
     ctx.restore();
   }
 

@@ -326,6 +326,104 @@ navigation.updateMonstersAI(routeRoom, [runner], Date.now());
 assert(walker.x === 2 && walker.y === 2, 'PvE monster follows the route toward the player');
 
 console.log('\n======================================================');
+const campaign = new GameService(waveService);
+campaign.createRoom('verify-campaign', 'Team campaign', 'host', 'Host', 'PVE');
+campaign.addPlayerToRoom('verify-campaign', 'guest', 'Guest');
+const campaignRoom = campaign.getRoom('verify-campaign');
+campaignRoom.status = 'PLAYING';
+campaignRoom.pvePhase = 'WAVE_ACTIVE';
+campaignRoom.tick = 1;
+const checkpoints = [
+  [5, 'FOREST_KING'], [10, 'DESERT_SERPENT'], [15, 'FROST_GOLEM'],
+  [18, 'INFERNO_TITAN'], [20, 'VOID_OVERLORD'],
+];
+for (const [wave, type] of checkpoints) {
+  campaignRoom.sandstormActive = true;
+  campaignRoom.nuclearWarning = { x: 1, y: 1, radius: 6, explodeAt: Date.now() + 1000 };
+  campaign.initWave(campaignRoom, wave);
+  const boss = campaignRoom.boss;
+  assert(boss?.type === type, `Wave ${wave} spawns ${type} in a co-op room`);
+  const arena = campaignRoom.map.slice(boss.y, boss.y + boss.height)
+    .map((row) => row.slice(boss.x, boss.x + boss.width));
+  assert(arena.flat().every((tile) => tile === TileType.EMPTY), 'Boss starts on a clear footprint');
+  assert(!campaignRoom.sandstormActive && !campaignRoom.nuclearWarning, 'A new wave clears previous skill warnings');
+  if (wave === 5) {
+    const previous = campaignRoom.monsters.length;
+    boss.updateBossStateMachine = () => boss.executeSkill('SUMMON_MINIONS', []);
+    campaign.updateBossAI(campaignRoom, [...campaignRoom.players.values()], Date.now());
+    const minions = campaignRoom.monsters.slice(previous);
+    assert(minions.length > 0 && minions.every((m) => campaign.canWalkOn(campaignRoom, m.x, m.y)),
+      'Forest King summons on walkable tiles');
+  }
+  if (wave === 18) {
+    const [host, guest] = campaignRoom.players.values();
+    host.x = boss.x + 1;
+    host.y = boss.y + 1;
+    guest.x = boss.x;
+    guest.y = boss.y - 1;
+    boss.updateBossStateMachine = () => boss.executeSkill('CROSS_FLAME', []);
+    campaign.updateBossAI(campaignRoom, [host, guest], Date.now());
+    assert(host.hp === host.maxHp && guest.hp < guest.maxHp,
+      'Cross flame hits the painted arm and leaves diagonal players unharmed');
+    campaignRoom.map[guest.y][guest.x + 1] = TileType.EMPTY;
+    boss.updateBossStateMachine = () => boss.executeSkill('BOMB_RAIN', []);
+    campaign.updateBossAI(campaignRoom, [host, guest], Date.now());
+    assert(campaignRoom.bombs.some((bomb) => bomb.ownerId === boss.id && bomb.x === guest.x + 1 && bomb.y === guest.y),
+      'Inferno bomb rain places a timed hazard next to the player');
+    const bossHp = boss.hp;
+    campaign.triggerExplosion(campaignRoom, { ownerId: boss.id, x: boss.x, y: boss.y, range: 1 });
+    assert(boss.hp === bossHp, 'Inferno Titan cannot damage itself with its bomb rain');
+  }
+}
+campaignRoom.monsters = [];
+const finalBoss = campaignRoom.boss;
+finalBoss.hp = 1;
+const living = campaignRoom.players.get('host');
+const wounded = campaignRoom.players.get('guest');
+wounded.takeDamage(wounded.hp + 1, true);
+campaignRoom.bombs = [{
+  id: 'final-hit', ownerId: living.id, x: finalBoss.x, y: finalBoss.y,
+  range: 1, plantedAt: Date.now() - 3000, explodeAt: Date.now() - 1,
+}];
+campaign.updateRoomGameLoop(campaignRoom);
+const finalState = campaign.getCurrentSnapshot('verify-campaign');
+assert(finalState.isGameOver && finalState.winnerId === living.id && !finalState.boss.isAlive,
+  'Defeating the final boss with a bomb completes the co-op campaign');
+assert(Object.keys(finalState.players).length === 2,
+  'The victory snapshot retains both members, including a defeated teammate');
+
+const progression = new GameService(waveService);
+progression.createRoom('verify-full-pve', 'Twenty waves', 'first', 'First', 'PVE');
+progression.addPlayerToRoom('verify-full-pve', 'second', 'Second');
+const progressionRoom = progression.getRoom('verify-full-pve');
+progressionRoom.status = 'PLAYING';
+progressionRoom.pvePhase = 'WAVE_ACTIVE';
+progression.initWave(progressionRoom, 1);
+for (let wave = 1; wave <= 20; wave++) {
+  assert(progressionRoom.wave === wave && progressionRoom.pvePhase === 'WAVE_ACTIVE',
+    `Co-op progression enters wave ${wave} in order`);
+  for (const monster of progressionRoom.monsters) monster.takeDamage(monster.hp);
+  if (progressionRoom.boss) progressionRoom.boss.takeDamage(progressionRoom.boss.hp, true);
+  progression.updatePvELoop(progressionRoom, Date.now());
+  if (wave === 20) break;
+  assert(progressionRoom.pvePhase === 'SHOP_PHASE', `Wave ${wave} opens the team shop`);
+  progressionRoom.tick = GAME_CONSTANTS.TICK_RATE_HZ;
+  progressionRoom.shopCountdown = 1;
+  let advance;
+  const realTimeout = globalThis.setTimeout;
+  try {
+    globalThis.setTimeout = (callback) => { advance = callback; };
+    progression.updatePvELoop(progressionRoom, Date.now());
+  } finally {
+    globalThis.setTimeout = realTimeout;
+  }
+  assert(progressionRoom.pvePhase === 'WAVE_PREPARE' && typeof advance === 'function',
+    `Wave ${wave} schedules the next wave after shopping`);
+  advance?.();
+}
+assert(progressionRoom.status === 'ENDED' && progressionRoom.winnerId !== null,
+  'Sequential campaign reaches victory after wave 20');
+
 console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passed} PASS, ${failed} FAIL`);
 console.log('======================================================');
 

@@ -19,6 +19,8 @@
 
 ## 📚 Bộ tài liệu quy chuẩn dự án (Project Standard Docs)
 
+* [Chiến dịch PvE phối hợp](./PVE_SPEC.md) mô tả 20 đợt, 5 thủ lĩnh, phần thưởng phá đảo và cách nghiệm thu.
+
 Dự án được tổ chức theo tiêu chuẩn kỹ thuật chuyên nghiệp:
 
 * 📐 [**CONVENTIONS.md**](./CONVENTIONS.md): Quy chuẩn viết code, quy tắc đặt tên, Conventional Commits và Git Workflow.

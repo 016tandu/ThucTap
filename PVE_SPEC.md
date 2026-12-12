@@ -1,0 +1,25 @@
+# Chiến dịch PvE phối hợp
+
+Chủ phòng chọn PvE và chờ các thành viên báo sẵn sàng. Máy chủ quản lý bàn đấu, tiến độ và kết quả chung qua 20 đợt. Cả đội dọn quái và boss, rồi dùng xu trong cửa hàng giữa các đợt. Sau khi dọn hết đợt 20, đội thắng nếu còn ít nhất một người sống.
+
+| Đợt | Thủ lĩnh | Tạo hình | Cơ chế |
+| --- | --- | --- | --- |
+| 5 | Vua Rừng Rậm | Giáp gỗ, sừng cành cây, lõi xanh | Triệu hồi quái trên ô đi được, giậm đất gây choáng |
+| 10 | Đại Mãng Xà Sa Mạc | Mũ trùm rắn, thân cuộn màu cát | Bão cát làm giảm tầm nhìn và cú trườn |
+| 15 | Golem Băng Giá | Thân tinh thể xanh và tay giáp | Đóng băng người chơi hoặc kéo dài ngòi nổ của bom gần boss |
+| 18 | Khổng Lồ Hỏa Diệm | Giáp dung nham và lõi lửa | Lửa chữ thập đánh đúng ô được vẽ, mưa bom rải bom có ngòi |
+| 20 | Chúa Tể Hư Không | Lõi tím và khung quỹ đạo xoay | Dịch chuyển và báo trước vụ nổ trong vùng hình tròn |
+
+## Hiệu ứng và phần thưởng
+
+Canvas phân biệt mỗi boss bằng dáng và bảng màu. Khi nhận snapshot chuyển boss từ sống sang bị hạ, Canvas vẽ vòng phân rã và các mảnh màu của boss tại vị trí kết liễu. Với tùy chọn giảm chuyển động, quỹ đạo và hiệu ứng phân rã được giữ tĩnh.
+
+Snapshot thắng mở màn vinh danh **Hộ Vệ Đấu Trường**. Mỗi người có thể tải thẻ PNG ghi tên các thành viên còn trong phòng và số đợt đã vượt, kể cả đồng đội đã bị hạ giữa chừng. Thẻ là kỷ niệm của phiên chơi.
+
+## Tiêu chí nghiệm thu
+
+- Hai phiên vào cùng bàn, cùng thấy tiến độ, đặt bom và nhận cùng kết quả.
+- Năm thủ lĩnh xuất hiện đúng đợt, có tạo hình và chiêu phân biệt được. Ô sinh boss trống và quái triệu hồi đứng ở ô đi được.
+- Lửa chữ thập gây sát thương đúng hàng/cột được vẽ. Bom do Inferno Titan tạo không gây sát thương ngược lên boss.
+- Cả hai phiên thấy màn vinh danh và tải được thẻ PNG.
+- Video quay cục bộ. Cảnh vào PvE bắt đầu từ đợt 1. Cảnh boss dùng các mốc kiểm thử chuẩn bị trước để quay chiêu và đòn kết liễu, nên không đại diện cho một lượt chơi liên tục 20 đợt.

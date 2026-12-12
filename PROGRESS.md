@@ -2,6 +2,21 @@
 
 > Nhật ký tiến độ phục vụ đánh giá thực tập tốt nghiệp theo từng tuần.
 
+## Bản cập nhật PvE phối hợp
+
+- Hoàn thiện năm tạo hình Canvas, hiệu ứng tung chiêu và hạ boss, cùng màn vinh danh và thẻ PNG của đội.
+- Sửa ô xuất hiện của boss và quái triệu hồi, sát thương lửa chữ thập và mưa bom của Khổng Lồ Hỏa Diệm.
+- Build thành công. Bộ kiểm thử đạt 203 kiểm tra, gồm kiểm thử tuần tự 20 đợt với đồng hồ cửa hàng tăng tốc và kiểm tra thắng PvE khi còn đồng đội đã bị hạ.
+- Hai phiên Chrome trên cùng máy đã kiểm tra PvP, vào PvE ở đợt 1, tung chiêu và hạ từng boss tại năm mốc kiểm thử, rồi cùng tải thẻ chiến thắng PNG.
+- Xem [đặc tả PvE](PVE_SPEC.md) để đối chiếu từng boss và phạm vi nghiệm thu.
+
+### Nhịp hình trong demo hai góc nhìn
+
+- Canvas giữ một lớp địa hình tĩnh và dựng lại khi bàn hoặc biome thay đổi. Bụi cây và cát lầy vẫn vẽ riêng để giữ chuyển động.
+- Bước di chuyển một ô được nội suy qua các khung hình. Đổi đợt, dịch chuyển xa và chế độ giảm chuyển động dùng vị trí máy chủ ngay. Rung khi bom nổ giảm dần bằng dao động nhất quán.
+- Phím di chuyển gửi sự kiện ngay khi nhấn hoặc nhả làm đổi hướng, để một lần nhấn ngắn vẫn được xử lý giữa hai khung hình.
+- Mẫu đo cục bộ ghi hai góc nhìn đồng thời giảm số khoảng cách khung vượt 25 ms từ 201 xuống 28 trên 300 mẫu. Đây là phép đo của lần quay trên cùng một máy.
+
 ---
 
 ## Mốc đã xác nhận trên nhánh week-5

@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     branch: week-6
-    autoDeployTrigger: "off"
+    autoDeployTrigger: commit
     buildCommand: >-
       npx --yes --package=pnpm@10.22.0 -c
       'pnpm install --frozen-lockfile --prod=false &&

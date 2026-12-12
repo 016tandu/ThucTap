@@ -252,7 +252,9 @@ export class InfernoTitanBoss extends BaseBossEntity {
     ];
   }
 
-  executeSkill(): { action: string; payload?: unknown } {
+  executeSkill(skillId: string): { action: string; payload?: unknown } {
+    if (skillId === 'BOMB_RAIN') return { action: 'INFERNO_BOMB_RAIN' };
+    if (skillId !== 'CROSS_FLAME') return { action: 'NONE' };
     return {
       action: 'INFERNO_SPECIAL',
       payload: {

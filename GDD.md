@@ -78,6 +78,8 @@ Sudden death trong sơ đồ trên là đề xuất thiết kế. Bản hiện t
 9. **Wave 19:** Quái tinh anh hỗn hợp cao cấp.
 10. **Wave 20:** **Final Boss - Void Overlord** (Dịch chuyển tức thời & Bom nguyên tử hủy diệt).
 
+Khi đội hoàn thành đợt 20, màn vinh danh **Hộ Vệ Đấu Trường** hiện tên thành viên và cho phép mỗi người tải thẻ chiến thắng PNG. Xem [đặc tả PvE](PVE_SPEC.md) để đối chiếu tạo hình, hiệu ứng và cách nghiệm thu.
+
 ### 5.2 Cửa Hàng Nâng Cấp Inter-Wave
 Sau mỗi Wave dọn sạch quái vật, phòng chuyển sang `SHOP_PHASE` đếm ngược 20 giây:
 - **Hồi Máu Cấp Tốc:** Refill 50 HP (30 Coins).

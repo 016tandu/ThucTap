@@ -1,3 +1,4 @@
+import { drawBossDefeat } from '../engine/BossArt';
 import React, { useRef, useEffect } from 'react';
 import {
   GAME_CONSTANTS,
@@ -10,6 +11,9 @@ interface GameCanvasProps {
   snapshot: GameSnapshot | null;
   currentUserId: string;
 }
+
+const STEP_ANIMATION_MS = 90;
+type StepAnimation = { x: number; y: number; started: number };
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -28,9 +32,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
     let frame: number;
     let lastFrame = 0;
     let latest: GameSnapshot | null = null;
-    let previous: GameSnapshot | null = null;
-    let snapshotReceivedAt = 0;
+    const playerSteps = new Map<string, StepAnimation>();
     let shakeUntil = 0;
+    let defeatedBoss: { boss: NonNullable<GameSnapshot['boss']>; started: number } | null = null;
     let blastEffects: { cells: GameSnapshot['explosions']; expiresAt: number }[] = [];
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -46,13 +50,36 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       if (latest !== snapshot) {
         const sameRound = latest !== null && snapshot.tick > latest.tick &&
           latest.wave === snapshot.wave && latest.biome === snapshot.biome;
-        previous = sameRound ? latest : null;
+        if (!sameRound) playerSteps.clear();
+        if (sameRound && latest) {
+          for (const id of playerSteps.keys()) {
+            if (!snapshot.players[id]?.isAlive) playerSteps.delete(id);
+          }
+          for (const player of Object.values(snapshot.players)) {
+            const old = latest.players[player.id];
+            const distance = old ? Math.abs(player.x - old.x) + Math.abs(player.y - old.y) : 0;
+            if (distance === 1 && old?.isAlive && player.isAlive) {
+              const previousStep = playerSteps.get(player.id);
+              const progress = previousStep ? Math.min(1, (frameTime - previousStep.started) / STEP_ANIMATION_MS) : 1;
+              playerSteps.set(player.id, {
+                x: previousStep ? previousStep.x + (old.x - previousStep.x) * progress : old.x,
+                y: previousStep ? previousStep.y + (old.y - previousStep.y) * progress : old.y,
+                started: frameTime,
+              });
+            } else if (distance > 1) {
+              playerSteps.delete(player.id);
+            }
+          }
+        }
+        if (!sameRound) defeatedBoss = null;
+        if (sameRound && latest?.boss?.isAlive && snapshot.boss && !snapshot.boss.isAlive) {
+          defeatedBoss = { boss: snapshot.boss, started: frameTime };
+        }
         if (!sameRound) {
           blastEffects = [];
           shakeUntil = 0;
         }
         latest = snapshot;
-        snapshotReceivedAt = frameTime;
 
         if (snapshot.explosions.length > 0) {
           blastEffects.push({
@@ -64,7 +91,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       }
 
       blastEffects = blastEffects.filter((effect) => effect.expiresAt > frameTime);
-      const progress = Math.min(1, (frameTime - snapshotReceivedAt) / GAME_CONSTANTS.TICK_INTERVAL_MS);
 
       const tileSize = GAME_CONSTANTS.TILE_SIZE;
       const width = GAME_CONSTANTS.MAP_WIDTH * tileSize;
@@ -73,7 +99,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       const shake = reducedMotion.matches ? 0 : Math.max(0, shakeUntil - frameTime) / 26;
       ctx.clearRect(0, 0, width, height);
       ctx.save();
-      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+      ctx.translate(Math.sin(frameTime / 23) * shake * 0.35, Math.cos(frameTime / 31) * shake * 0.22);
 
       // 1. Draw Map Tiles by Biome (Village, Desert, Ice)
       tilemapManager.drawMap(ctx, snapshot.map, snapshot.biome || 'VILLAGE');
@@ -233,7 +259,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
 
       // 7. Draw Boss
       if (snapshot.boss) {
-        tilemapManager.drawBoss(ctx, snapshot.boss);
+        tilemapManager.drawBoss(ctx, snapshot.boss, reducedMotion.matches);
+      }
+
+      if (defeatedBoss) {
+        const elapsed = (frameTime - defeatedBoss.started) / 950;
+        if (elapsed >= 1) defeatedBoss = null;
+        else drawBossDefeat(ctx, defeatedBoss.boss, tileSize, reducedMotion.matches ? .38 : elapsed);
       }
 
       // 8. Draw Players
@@ -241,11 +273,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
         if (!player.isAlive) continue;
 
         const isMe = player.id === playerIdRef.current;
-        const old = previous?.players[player.id];
-        const canInterpolate = !isMe && !reducedMotion.matches && old?.isAlive &&
-          Math.abs(player.x - old.x) + Math.abs(player.y - old.y) <= 1;
-        const x = canInterpolate ? old.x + (player.x - old.x) * progress : player.x;
-        const y = canInterpolate ? old.y + (player.y - old.y) * progress : player.y;
+        const step = reducedMotion.matches ? undefined : playerSteps.get(player.id);
+        const progress = step ? Math.min(1, (frameTime - step.started) / STEP_ANIMATION_MS) : 1;
+        const x = step ? step.x + (player.x - step.x) * progress : player.x;
+        const y = step ? step.y + (player.y - step.y) * progress : player.y;
         const px = (x + 0.5) * tileSize;
         const py = (y + 0.5) * tileSize;
 

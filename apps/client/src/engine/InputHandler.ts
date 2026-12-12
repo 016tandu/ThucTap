@@ -91,9 +91,8 @@ export class InputHandler {
       'Space',
     ];
 
-    if (controlledKeys.includes(e.code)) {
-      e.preventDefault();
-    }
+    if (!controlledKeys.includes(e.code)) return;
+    e.preventDefault();
 
     if (e.code === 'Space') {
       if (!this.spaceHandled) {
@@ -107,6 +106,7 @@ export class InputHandler {
     if (!this.activeKeys.has(e.code)) {
       this.activeKeys.add(e.code);
       this.keyOrder.push(e.code);
+      this.sendDirectionChange();
     }
   }
 
@@ -119,6 +119,18 @@ export class InputHandler {
     // Xóa phím khỏi Set khi người chơi thả phím
     this.activeKeys.delete(e.code);
     this.keyOrder = this.keyOrder.filter((k) => k !== e.code);
+    this.sendDirectionChange();
+  }
+
+  private sendDirectionChange() {
+    const direction = this.getCurrentDirection();
+    if (direction !== this.lastSentDirection) this.sendInput(direction, false, performance.now());
+  }
+
+  private sendInput(direction: Direction, placeBomb: boolean, timestamp: number) {
+    this.onInput?.(direction, placeBomb);
+    this.lastSentDirection = direction;
+    this.lastSendTime = timestamp;
   }
 
   /**
@@ -163,11 +175,7 @@ export class InputHandler {
 
     // Gửi ngay khi đổi hướng, khi đang đè giữ phím liên tục, hoặc khi đặt bom
     if (directionChanged || isHolding || shouldPlaceBomb) {
-      if (this.onInput) {
-        this.onInput(currentDirection, shouldPlaceBomb);
-      }
-      this.lastSentDirection = currentDirection;
-      this.lastSendTime = timestamp;
+      this.sendInput(currentDirection, shouldPlaceBomb, timestamp);
     }
 
     this.rafId = requestAnimationFrame(this.loop);

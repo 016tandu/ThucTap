@@ -1,5 +1,6 @@
 import React from 'react';
 import type { GameSnapshot, PlayerState } from '@bombarena/shared';
+import { PveVictory } from './PveVictory';
 
 interface GameHUDProps {
   snapshot: GameSnapshot | null;
@@ -134,15 +135,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
 
       {/* Game Over Screen */}
       {snapshot.isGameOver && (
-        <div className="game-over-modal">
+        <div className={`game-over-modal${isPvE && winner ? ' game-over-pve-win' : ''}`}>
           <div className="game-over-content">
             <h2>🏆 KẾT THÚC TRẬN ĐẤU</h2>
             {isPvE ? (
               winner ? (
-                <div className="pve-victory-notice">
-                  <h3 className="victory-text">🎉 CHIẾN THẮNG HUY HOÀNG! 🎉</h3>
-                  <p>Các chiến binh đã tiêu diệt Chúa Tể Hư Không và bảo vệ đấu trường thành công!</p>
-                </div>
+                <PveVictory players={Object.values(snapshot.players)} wave={snapshot.wave ?? 20} />
               ) : (
                 <div className="pve-defeat-notice">
                   <h3 className="defeat-text">💀 TẤT CẢ CHIẾN BINH ĐÃ HY SINH!</h3>
