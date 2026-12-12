@@ -2,6 +2,25 @@ export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'NONE';
 
 export type GameMode = 'PVP' | 'PVE';
 
+export interface BossWarning {
+  x: number;
+  y: number;
+  radius: number;
+  explodeAt: number;
+  pattern?: 'cross' | 'row' | 'ring' | 'diagonal';
+}
+
+export function isBossHazardTile(warning: BossWarning, x: number, y: number): boolean {
+  const dx = Math.abs(x - warning.x);
+  const dy = Math.abs(y - warning.y);
+  if (Math.max(dx, dy) > warning.radius) return false;
+  if (warning.pattern === 'cross') return dx === 0 || dy === 0;
+  if (warning.pattern === 'row') return dy === 0;
+  if (warning.pattern === 'ring') return Math.max(dx, dy) === warning.radius;
+  if (warning.pattern === 'diagonal') return dx === dy;
+  return Math.hypot(dx, dy) <= warning.radius;
+}
+
 export type BiomeType = 'VILLAGE' | 'DESERT' | 'ICE';
 
 export type PvEPhase = 'WAVE_ACTIVE' | 'WAVE_COMPLETED' | 'SHOP_PHASE' | 'WAVE_PREPARE';
@@ -195,7 +214,8 @@ export interface GameSnapshot {
   monsters?: MonsterEntity[];
   coinsDropped?: CoinDrop[];
   sandstormActive?: boolean;
-  nuclearWarning?: { x: number; y: number; radius: number; explodeAt: number } | null;
+  nuclearWarning?: BossWarning | null;
+  entranceEndsAt?: number;
 }
 
 export interface RoomParticipant {

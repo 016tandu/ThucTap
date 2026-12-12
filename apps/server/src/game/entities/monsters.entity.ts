@@ -18,6 +18,7 @@ export class Monster implements MonsterEntity {
   damage: number;
   attackCooldown: number;
   lastAttackAt: number;
+  nextMoveAt = 0;
   direction: Direction;
 
   constructor(id: string, type: MonsterType, x: number, y: number) {

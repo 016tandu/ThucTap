@@ -23,3 +23,9 @@ Snapshot thắng mở màn vinh danh **Hộ Vệ Đấu Trường**. Mỗi ngư�
 - Lửa chữ thập gây sát thương đúng hàng/cột được vẽ. Bom do Inferno Titan tạo không gây sát thương ngược lên boss.
 - Cả hai phiên thấy màn vinh danh và tải được thẻ PNG.
 - Video quay cục bộ. Cảnh vào PvE bắt đầu từ đợt 1. Cảnh boss dùng các mốc kiểm thử chuẩn bị trước để quay chiêu và đòn kết liễu, nên không đại diện cho một lượt chơi liên tục 20 đợt.
+# Cân bằng PvE ngày 13/12
+
+- Mỗi đợt có 3–4 giây chuẩn bị. Quái xuất hiện cách các góc xuất phát ít nhất 7 ô theo khoảng cách Manhattan, trên ô trống có đường đi tới người chơi. Các hành lang chính cho phép rút lui mà không cần phá hộp trước.
+- Người chơi PvE bắt đầu với hai bom đặt đồng thời và tầm nổ ba ô. Đợt đầu có hai quái, mỗi con chịu đúng một lần trúng bom. Tốc độ truy đuổi, sát thương và số quái tăng dần. Máu boss điều chỉnh theo số người còn sống.
+- Người sống hồi 18 HP khi sang đợt mới. Bom của đồng đội vẫn có thể gây sát thương, với mức thấp hơn PvP. Cửa hàng giữa đợt tiếp tục phục vụ hồi máu và nâng cấp.
+- Khi còn tối đa 35% máu, mỗi boss mở một tuyệt kỹ riêng. Vua Rừng Rậm đánh chữ thập, Đại Mãng Xà quét ngang, Golem Băng Giá tạo vòng băng, Khổng Lồ Hỏa Diệm đánh đường chéo và Chúa Tể Hư Không tạo vùng nổ tròn. Các ô đỏ khớp với phạm vi sát thương thực tế.

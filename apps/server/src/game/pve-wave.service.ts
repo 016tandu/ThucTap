@@ -182,8 +182,8 @@ export class PvEWaveService {
 
     for (const group of waveConfig.monstersToSpawn) {
       for (let i = 0; i < group.count; i++) {
-        if (emptyPositions.length === 0) break;
-        const pos = emptyPositions[posIdx++ % emptyPositions.length];
+        if (posIdx >= emptyPositions.length) return monsters;
+        const pos = emptyPositions[posIdx++];
         monsters.push(
           new Monster(
             `monster_${waveConfig.waveNumber}_${group.type}_${i}_${Math.random().toString(36).substr(2, 4)}`,

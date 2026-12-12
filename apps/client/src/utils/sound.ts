@@ -2,6 +2,7 @@
 
 class SoundManager {
   private ctx: AudioContext | null = null;
+  private blastNoise: AudioBuffer | null = null;
   private isMuted: boolean = false;
 
   private getContext(): AudioContext | null {
@@ -53,15 +54,15 @@ class SoundManager {
     const ctx = this.getContext();
     if (!ctx) return;
 
-    const bufferSize = ctx.sampleRate * 0.4;
-    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < bufferSize; i++) {
-      data[i] = Math.random() * 2 - 1;
+    if (!this.blastNoise) {
+      const bufferSize = Math.floor(ctx.sampleRate * 0.4);
+      this.blastNoise = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = this.blastNoise.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
     }
 
     const noise = ctx.createBufferSource();
-    noise.buffer = buffer;
+    noise.buffer = this.blastNoise;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';

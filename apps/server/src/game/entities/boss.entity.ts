@@ -16,6 +16,7 @@ export abstract class BaseBossEntity extends BotEntity implements BossEntity {
   skills: BossSkill[] = [];
   rageMode?: boolean = false;
   lastStateChange: number = Date.now();
+  ultimateUsed = false;
 
   constructor(id: string, name: string, x: number, y: number, maxHp: number) {
     super(id, name, '#dc2626', x, y);
@@ -38,6 +39,22 @@ export abstract class BaseBossEntity extends BotEntity implements BossEntity {
     if (!this.rageMode && this.hp <= this.maxHp * 0.35) {
       this.rageMode = true;
       this.speed *= 1.3;
+    }
+
+    if (this.state === 'SKILL' && now - this.lastStateChange < 2300) return null;
+    if (this.rageMode && !this.ultimateUsed) {
+      this.ultimateUsed = true;
+      this.state = 'SKILL';
+      this.lastStateChange = now;
+      const names = {
+        FOREST_KING: 'Tuyệt kỹ · Rễ cây bốn hướng',
+        DESERT_SERPENT: 'Tuyệt kỹ · Cát cuốn ngang',
+        FROST_GOLEM: 'Tuyệt kỹ · Vòng băng',
+        INFERNO_TITAN: 'Tuyệt kỹ · Khe nứt dung nham',
+        VOID_OVERLORD: 'Tuyệt kỹ · Vực thẳm',
+      };
+      this.currentSkill = names[this.type];
+      return { action: 'ULTIMATE' };
     }
 
     // Kiểm tra hồi chiêu và lựa chọn kỹ năng

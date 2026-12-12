@@ -15,3 +15,8 @@ export const GAME_CONSTANTS = {
   MATCH_DURATION_SEC: 180, // 3 minutes per match
   FIRST_WAVE_REWARD: 30,
 } as const;
+
+export function playerStepMs(speed: number, slowed = false): number {
+  const tick = GAME_CONSTANTS.TICK_INTERVAL_MS;
+  return tick * Math.max(2, Math.round((slowed ? 950 : 750) / Math.max(1, speed) / tick));
+}

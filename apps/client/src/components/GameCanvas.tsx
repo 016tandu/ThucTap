@@ -1,8 +1,11 @@
 import { drawBossDefeat } from '../engine/BossArt';
+import { playerSprite } from '../engine/PlayerArt';
 import React, { useRef, useEffect } from 'react';
 import {
   GAME_CONSTANTS,
+  playerStepMs,
   PowerUpType,
+  TileType,
   type GameSnapshot,
 } from '@bombarena/shared';
 import { tilemapManager } from '../engine/TilemapManager';
@@ -12,8 +15,7 @@ interface GameCanvasProps {
   currentUserId: string;
 }
 
-const STEP_ANIMATION_MS = 90;
-type StepAnimation = { x: number; y: number; started: number };
+type StepAnimation = { x: number; y: number; started: number; duration: number };
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -33,9 +35,21 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
     let lastFrame = 0;
     let latest: GameSnapshot | null = null;
     const playerSteps = new Map<string, StepAnimation>();
-    let shakeUntil = 0;
     let defeatedBoss: { boss: NonNullable<GameSnapshot['boss']>; started: number } | null = null;
-    let blastEffects: { cells: GameSnapshot['explosions']; expiresAt: number }[] = [];
+    const blastEffects = new Map<number, number>();
+    const tileSize = GAME_CONSTANTS.TILE_SIZE;
+    const flame = document.createElement('canvas');
+    flame.width = flame.height = tileSize;
+    const flameCtx = flame.getContext('2d');
+    if (!flameCtx) return;
+    const half = tileSize / 2;
+    const fire = flameCtx.createRadialGradient(half, half, 2, half, half, half);
+    fire.addColorStop(0, '#ffffff');
+    fire.addColorStop(.25, '#fde047');
+    fire.addColorStop(.65, '#ea580c');
+    fire.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    flameCtx.fillStyle = fire;
+    flameCtx.fillRect(0, 0, tileSize, tileSize);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const draw = (frameTime: number) => {
@@ -58,15 +72,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
           for (const player of Object.values(snapshot.players)) {
             const old = latest.players[player.id];
             const distance = old ? Math.abs(player.x - old.x) + Math.abs(player.y - old.y) : 0;
-            if (distance === 1 && old?.isAlive && player.isAlive) {
+            if (distance > 0 && distance <= 2 && old?.isAlive && player.isAlive) {
               const previousStep = playerSteps.get(player.id);
-              const progress = previousStep ? Math.min(1, (frameTime - previousStep.started) / STEP_ANIMATION_MS) : 1;
+              const progress = previousStep ? Math.min(1, (frameTime - previousStep.started) / previousStep.duration) : 1;
               playerSteps.set(player.id, {
                 x: previousStep ? previousStep.x + (old.x - previousStep.x) * progress : old.x,
                 y: previousStep ? previousStep.y + (old.y - previousStep.y) * progress : old.y,
                 started: frameTime,
+                duration: playerStepMs(player.speed, snapshot.map[player.y]?.[player.x] === TileType.QUICKSAND),
               });
-            } else if (distance > 1) {
+            } else if (distance > 2) {
               playerSteps.delete(player.id);
             }
           }
@@ -76,30 +91,21 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
           defeatedBoss = { boss: snapshot.boss, started: frameTime };
         }
         if (!sameRound) {
-          blastEffects = [];
-          shakeUntil = 0;
+          blastEffects.clear();
         }
         latest = snapshot;
 
-        if (snapshot.explosions.length > 0) {
-          blastEffects.push({
-            cells: snapshot.explosions,
-            expiresAt: frameTime + GAME_CONSTANTS.EXPLOSION_DURATION_MS,
-          });
-          shakeUntil = frameTime + 130;
+        for (const cell of snapshot.explosions) {
+          blastEffects.set(cell.y * GAME_CONSTANTS.MAP_WIDTH + cell.x,
+            frameTime + GAME_CONSTANTS.EXPLOSION_DURATION_MS);
         }
       }
 
-      blastEffects = blastEffects.filter((effect) => effect.expiresAt > frameTime);
-
-      const tileSize = GAME_CONSTANTS.TILE_SIZE;
       const width = GAME_CONSTANTS.MAP_WIDTH * tileSize;
       const height = GAME_CONSTANTS.MAP_HEIGHT * tileSize;
 
-      const shake = reducedMotion.matches ? 0 : Math.max(0, shakeUntil - frameTime) / 26;
       ctx.clearRect(0, 0, width, height);
       ctx.save();
-      ctx.translate(Math.sin(frameTime / 23) * shake * 0.35, Math.cos(frameTime / 31) * shake * 0.22);
 
       // 1. Draw Map Tiles by Biome (Village, Desert, Ice)
       tilemapManager.drawMap(ctx, snapshot.map, snapshot.biome || 'VILLAGE');
@@ -222,32 +228,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       }
 
       // 5. Draw Explosions
-      for (const effect of blastEffects) {
+      if (blastEffects.size) {
         ctx.save();
-        ctx.globalAlpha = Math.min(1, (effect.expiresAt - frameTime) / GAME_CONSTANTS.EXPLOSION_DURATION_MS * 1.6);
-        for (const cell of effect.cells) {
-          const px = cell.x * tileSize;
-          const py = cell.y * tileSize;
-
-          const gradient = ctx.createRadialGradient(
-            px + tileSize / 2,
-            py + tileSize / 2,
-            2,
-            px + tileSize / 2,
-            py + tileSize / 2,
-            tileSize / 2,
-          );
-          gradient.addColorStop(0, '#ffffff');
-          gradient.addColorStop(0.25, '#fde047');
-          gradient.addColorStop(0.65, '#ea580c');
-          gradient.addColorStop(1, 'rgba(239, 68, 68, 0)');
-
-          ctx.fillStyle = gradient;
-          ctx.fillRect(px, py, tileSize, tileSize);
-
-          // Fiery core sparks
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(px + tileSize / 2 - 2, py + tileSize / 2 - 2, 4, 4);
+        for (const [tile, expiresAt] of blastEffects) {
+          const remaining = expiresAt - frameTime;
+          if (remaining <= 0) {
+            blastEffects.delete(tile);
+            continue;
+          }
+          ctx.globalAlpha = Math.min(1, remaining / GAME_CONSTANTS.EXPLOSION_DURATION_MS * 1.4);
+          ctx.drawImage(flame, (tile % GAME_CONSTANTS.MAP_WIDTH) * tileSize,
+            Math.floor(tile / GAME_CONSTANTS.MAP_WIDTH) * tileSize);
         }
         ctx.restore();
       }
@@ -273,8 +264,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
         if (!player.isAlive) continue;
 
         const isMe = player.id === playerIdRef.current;
-        const step = reducedMotion.matches ? undefined : playerSteps.get(player.id);
-        const progress = step ? Math.min(1, (frameTime - step.started) / STEP_ANIMATION_MS) : 1;
+        const step = playerSteps.get(player.id);
+        const progress = step ? Math.min(1, (frameTime - step.started) / step.duration) : 1;
         const x = step ? step.x + (player.x - step.x) * progress : player.x;
         const y = step ? step.y + (player.y - step.y) * progress : player.y;
         const px = (x + 0.5) * tileSize;
@@ -327,13 +318,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
         }
 
         // Player Body
-        ctx.beginPath();
-        ctx.arc(0, 0, tileSize * 0.34, 0, Math.PI * 2);
-        ctx.fillStyle = player.avatarColor || '#3b82f6';
-        ctx.fill();
-        ctx.strokeStyle = isMe ? '#fbbf24' : '#ffffff';
-        ctx.lineWidth = isMe ? 3 : 1.5;
-        ctx.stroke();
+        ctx.drawImage(playerSprite(player.avatarColor || '#3b82f6', isMe), -24, -24);
 
         // Visor / Face direction
         let vx = 0;

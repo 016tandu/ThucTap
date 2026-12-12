@@ -17,6 +17,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
   const boss = snapshot.boss;
   const minutes = Math.floor(snapshot.timeRemainingSec / 60);
   const seconds = String(snapshot.timeRemainingSec % 60).padStart(2, '0');
+  const entrance = Math.max(0, Math.ceil(((snapshot.entranceEndsAt ?? 0) - snapshot.timestamp) / 1000));
 
   return (
     <div className="game-hud-overlay">
@@ -56,8 +57,9 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
         {isPvE && (
           <div className="hud-pve-banner">
             <div className="wave-badge">
-              🌊 Wave <span className="wave-num">{snapshot.wave || 1}</span>/20
+              Đợt <span className="wave-num">{snapshot.wave || 1}</span>/20
             </div>
+            {entrance > 0 && <div className="shop-phase-badge">Chuẩn bị · {entrance}s</div>}
             <div className="biome-badge">
               🌍 Biome:{' '}
               <strong>

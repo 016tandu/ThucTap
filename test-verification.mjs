@@ -322,7 +322,9 @@ const walker = new Monster('route-monster', 'MELEE', 3, 1);
 routeRoom.monsters = [walker];
 navigation.updateMonstersAI(routeRoom, [runner], Date.now());
 assert(walker.x === 3 && walker.y === 2, 'PvE monster takes the open path around a wall');
-navigation.updateMonstersAI(routeRoom, [runner], Date.now());
+navigation.updateMonstersAI(routeRoom, [runner], walker.nextMoveAt - 1);
+assert(walker.x === 3 && walker.y === 2, 'PvE monster waits between steps');
+navigation.updateMonstersAI(routeRoom, [runner], walker.nextMoveAt);
 assert(walker.x === 2 && walker.y === 2, 'PvE monster follows the route toward the player');
 
 console.log('\n======================================================');
@@ -402,6 +404,17 @@ progression.initWave(progressionRoom, 1);
 for (let wave = 1; wave <= 20; wave++) {
   assert(progressionRoom.wave === wave && progressionRoom.pvePhase === 'WAVE_ACTIVE',
     `Co-op progression enters wave ${wave} in order`);
+  const enemies = progressionRoom.monsters;
+  assert(enemies.length > 0 && new Set(enemies.map(m => `${m.x},${m.y}`)).size === enemies.length &&
+    enemies.every(m => [...progressionRoom.players.values()].every(p => Math.abs(m.x - p.x) + Math.abs(m.y - p.y) >= 7)),
+    `Wave ${wave} starts with distinct enemy positions outside the player entrances`);
+  if (progressionRoom.boss) {
+    const boss = progressionRoom.boss;
+    boss.hp = Math.floor(boss.maxHp * .34);
+    progression.updateBossAI(progressionRoom, [...progressionRoom.players.values()], Date.now());
+    assert(boss.ultimateUsed && progressionRoom.nuclearWarning,
+      `Wave ${wave} signals its ultimate before damage`);
+  }
   for (const monster of progressionRoom.monsters) monster.takeDamage(monster.hp);
   if (progressionRoom.boss) progressionRoom.boss.takeDamage(progressionRoom.boss.hp, true);
   progression.updatePvELoop(progressionRoom, Date.now());

@@ -1,6 +1,8 @@
 import { drawBossArt } from './BossArt';
 import {
   GAME_CONSTANTS,
+  isBossHazardTile,
+  type BossWarning,
   TileType,
   type BiomeType,
   type BossEntity,
@@ -20,7 +22,6 @@ export class TilemapManager {
   private staticMap?: HTMLCanvasElement;
   private mapSource?: number[][];
   private cachedBiome?: BiomeType;
-  private animatedTiles: { tile: number; px: number; py: number }[] = [];
 
   public update(deltaTime: number) {
     this.animationTimer += deltaTime;
@@ -58,34 +59,33 @@ export class TilemapManager {
       const matches = previous && this.cachedBiome === biome && previous.length === map.length &&
         map.every((row, y) => row.length === previous[y].length &&
           row.every((tile, x) => tile === previous[y][x]));
-      if (!matches) this.cacheMap(map, biome);
+      if (!matches) this.cacheMap(map, biome, this.cachedBiome === biome ? previous : undefined);
       this.mapSource = map;
     } else if (this.cachedBiome !== biome) {
       this.cacheMap(map, biome);
     }
 
     if (this.staticMap) ctx.drawImage(this.staticMap, 0, 0);
-    for (const { tile, px, py } of this.animatedTiles) {
-      if (tile === TileType.BUSH) this.drawBush(ctx, px, py);
-      else this.drawQuicksand(ctx, px, py);
-    }
   }
 
-  private cacheMap(map: number[][], biome: BiomeType) {
+  private cacheMap(map: number[][], biome: BiomeType, previous?: number[][]) {
     const height = map.length;
     const width = map[0]?.length || 0;
     const canvas = this.staticMap ?? document.createElement('canvas');
-    canvas.width = width * this.tileSize;
-    canvas.height = height * this.tileSize;
+    if (canvas.width !== width * this.tileSize || canvas.height !== height * this.tileSize) {
+      canvas.width = width * this.tileSize;
+      canvas.height = height * this.tileSize;
+      previous = undefined;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     this.staticMap = canvas;
     this.cachedBiome = biome;
-    this.animatedTiles = [];
 
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const tile = map[y][x];
+        if (previous?.[y]?.[x] === tile) continue;
         const px = x * this.tileSize;
         const py = y * this.tileSize;
 
@@ -97,8 +97,10 @@ export class TilemapManager {
           this.drawHardWall(ctx, px, py, biome);
         } else if (tile === TileType.SOFT_BOX) {
           this.drawSoftBox(ctx, px, py, biome);
-        } else if (tile === TileType.BUSH || tile === TileType.QUICKSAND) {
-          this.animatedTiles.push({ tile, px, py });
+        } else if (tile === TileType.BUSH) {
+          this.drawBush(ctx, px, py);
+        } else if (tile === TileType.QUICKSAND) {
+          this.drawQuicksand(ctx, px, py);
         } else if (tile === TileType.ICE_SLIDE) {
           this.drawIceSlide(ctx, px, py);
         }
@@ -533,29 +535,28 @@ export class TilemapManager {
    */
   public drawNuclearWarning(
     ctx: CanvasRenderingContext2D,
-    warning: { x: number; y: number; radius: number; explodeAt: number },
+    warning: BossWarning,
   ) {
     const px = warning.x * this.tileSize + this.tileSize / 2;
     const py = warning.y * this.tileSize + this.tileSize / 2;
-    const pixelRadius = warning.radius * this.tileSize;
     const timeLeft = Math.max(0, warning.explodeAt - Date.now());
     const pulse = (Math.sin(this.animationTimer * 12) + 1) / 2;
 
     ctx.save();
     ctx.fillStyle = `rgba(239, 68, 68, ${0.15 + pulse * 0.2})`;
-    ctx.beginPath();
-    ctx.arc(px, py, pixelRadius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([8, 8]);
-    ctx.stroke();
+    ctx.strokeStyle = 'rgba(252, 165, 165, 0.7)';
+    for (let y = Math.max(0, warning.y - warning.radius); y <= Math.min(GAME_CONSTANTS.MAP_HEIGHT - 1, warning.y + warning.radius); y++) {
+      for (let x = Math.max(0, warning.x - warning.radius); x <= Math.min(GAME_CONSTANTS.MAP_WIDTH - 1, warning.x + warning.radius); x++) {
+        if (!isBossHazardTile(warning, x, y)) continue;
+        ctx.fillRect(x * this.tileSize, y * this.tileSize, this.tileSize, this.tileSize);
+        ctx.strokeRect(x * this.tileSize + 2, y * this.tileSize + 2, this.tileSize - 4, this.tileSize - 4);
+      }
+    }
 
     ctx.font = 'bold 16px sans-serif';
     ctx.fillStyle = '#f87171';
     ctx.textAlign = 'center';
-    ctx.fillText(`⚠️ BOM NGUYÊN TỬ: ${(timeLeft / 1000).toFixed(1)}s`, px, py);
+    ctx.fillText(`Rời vùng đỏ · ${(timeLeft / 1000).toFixed(1)}s`, px, py);
     ctx.restore();
   }
 
@@ -564,7 +565,7 @@ export class TilemapManager {
    */
   public drawSandstormOverlay(ctx: CanvasRenderingContext2D, width: number, height: number) {
     ctx.save();
-    ctx.fillStyle = 'rgba(217, 119, 6, 0.45)';
+    ctx.fillStyle = 'rgba(217, 119, 6, 0.23)';
     ctx.fillRect(0, 0, width, height);
 
     // Hạt cát bay ngang màn hình

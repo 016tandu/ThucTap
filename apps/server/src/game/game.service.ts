@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
   GAME_CONSTANTS,
+  playerStepMs,
+  isBossHazardTile,
+  type BossWarning,
   TileType,
   PowerUpType,
   type PlayerState,
@@ -55,7 +58,8 @@ interface InternalRoom {
   coinsDropped: CoinDrop[];
   sandstormActive: boolean;
   sandstormExpiresAt?: number;
-  nuclearWarning: { x: number; y: number; radius: number; explodeAt: number } | null;
+  nuclearWarning: BossWarning | null;
+  entranceEndsAt?: number;
 }
 
 @Injectable()
@@ -303,6 +307,10 @@ export class GameService {
 
     // In PvE mode, spawn Wave 1 monsters
     if (room.gameMode === 'PVE') {
+      for (const player of room.players.values()) {
+        player.maxBombs = 2;
+        player.bombRange = 3;
+      }
       this.initWave(room, 1);
     }
 
@@ -332,7 +340,10 @@ export class GameService {
     if (!player || !player.isAlive) return;
 
     // Disable action if stunned or frozen
-    if (player.isStunned || player.isFrozen) return;
+    if (player.isStunned || player.isFrozen) {
+      player.direction = input.direction;
+      return;
+    }
 
     const now = Date.now();
     const prevDirection = player.direction;
@@ -367,11 +378,7 @@ export class GameService {
     }
 
     // Thời gian bước đi dựa theo tốc độ: speed 4 = 180ms, speed 5 = 150ms, speed 6 = 125ms
-    const moveIntervalMs = Math.max(90, Math.round(750 / Math.max(1, player.speed)));
-    const isDirectionChange = prevDirection !== input.direction;
-    const canMoveNow = isDirectionChange || now - (player.lastMoveTime || 0) >= moveIntervalMs;
-
-    if (canMoveNow) {
+    if (prevDirection === 'NONE' && now - player.lastMoveTime >= GAME_CONSTANTS.TICK_INTERVAL_MS) {
       this.attemptPlayerMove(room, player, input.direction);
       player.lastMoveTime = now;
     }
@@ -387,12 +394,6 @@ export class GameService {
     if (direction === 'DOWN') targetY += 1;
     if (direction === 'LEFT') targetX -= 1;
     if (direction === 'RIGHT') targetX += 1;
-
-    // 1. Quicksand: 20% slow (skip move occasionally on tick)
-    const curTile = room.map[Math.round(player.y)]?.[Math.round(player.x)];
-    if (curTile === TileType.QUICKSAND && room.tick % 5 === 0) {
-      return false;
-    }
 
     // Collision check with walls, soft boxes, and bombs
     if (this.canWalkOn(room, targetX, targetY)) {
@@ -416,7 +417,7 @@ export class GameService {
       }
 
       // Check Bush stealth
-      player.isInBush = destTile === TileType.BUSH;
+      player.isInBush = room.map[player.y]?.[player.x] === TileType.BUSH;
 
       // Check power-up pickup & coin pickup
       this.checkPowerUpPickup(room, player);
@@ -463,10 +464,11 @@ export class GameService {
 
       // Duy trì di chuyển mượt mà khi người chơi đè giữ phím
       if (player.isAlive && player.direction !== 'NONE' && !player.isStunned && !player.isFrozen) {
-        const moveIntervalMs = Math.max(90, Math.round(750 / Math.max(1, player.speed)));
-        if (now - (player.lastMoveTime || 0) >= moveIntervalMs) {
+        const step = playerStepMs(player.speed, room.map[player.y]?.[player.x] === TileType.QUICKSAND);
+        const since = now - player.lastMoveTime;
+        if (since >= step - GAME_CONSTANTS.TICK_INTERVAL_MS / 2) {
           this.attemptPlayerMove(room, player, player.direction);
-          player.lastMoveTime = now;
+          player.lastMoveTime = since >= step * 1.5 ? now : player.lastMoveTime + step;
         }
       }
     }
@@ -562,12 +564,13 @@ export class GameService {
     // Giai đoạn 1: WAVE_ACTIVE
     if (room.pvePhase === 'WAVE_ACTIVE') {
       // 1. Quái thường di chuyển & tấn công
-      if (room.tick % 4 === 0) {
+      const ready = now >= (room.entranceEndsAt ?? 0);
+      if (ready && room.tick % 4 === 0) {
         this.updateMonstersAI(room, alivePlayers, now);
       }
 
       // 2. Boss State Machine & Kỹ năng
-      if (room.boss && room.boss.isAlive) {
+      if (ready && room.boss && room.boss.isAlive) {
         this.updateBossAI(room, alivePlayers, now);
       }
 
@@ -626,12 +629,15 @@ export class GameService {
 
     // Sinh bản đồ mới theo Biome tương ứng
     room.map = this.generateMap(config.biome);
-    if (waveNumber === 1) {
+    room.entranceEndsAt = Date.now() + (waveNumber <= 3 ? 4000 : 3000);
+    {
       const { MAP_WIDTH: width, MAP_HEIGHT: height } = GAME_CONSTANTS;
       for (let y = 1; y < height - 1; y++) {
         for (let x = 1; x < width - 1; x++) {
-          const nearCorner = Math.min(x, width - 1 - x) <= 4 && Math.min(y, height - 1 - y) <= 4;
-          if (nearCorner && room.map[y][x] !== TileType.HARD_WALL) room.map[y][x] = TileType.EMPTY;
+          const nearCorner = Math.min(x, width - 1 - x) <= 3 && Math.min(y, height - 1 - y) <= 3;
+          const lane = x === 1 || y === 1 || x === width - 2 || y === height - 2 ||
+            x === Math.floor(width / 2) || y === Math.floor(height / 2) - 1;
+          if ((nearCorner || lane) && room.map[y][x] !== TileType.HARD_WALL) room.map[y][x] = TileType.EMPTY;
         }
       }
     }
@@ -644,33 +650,51 @@ export class GameService {
     for (const player of room.players.values()) {
       player.bombCount = 0;
       player.direction = 'NONE';
+      player.lastMoveTime = 0;
       player.slideVelocity = undefined;
       player.isInBush = false;
       if (player.isAlive) {
         const spawn = spawns[index++ % spawns.length];
         player.x = spawn.x;
         player.y = spawn.y;
+        if (waveNumber > 1) player.heal(18);
       }
     }
 
 
-    // Tìm các vị trí trống trên bản đồ
+    // Spawn only where players and monsters can reach one another without breaking boxes.
+    const reachable = new Set(spawns.map(({ x, y }) => y * GAME_CONSTANTS.MAP_WIDTH + x));
+    const route = [...spawns];
+    for (let index = 0; index < route.length; index++) {
+      const { x, y } = route[index];
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        const key = ny * GAME_CONSTANTS.MAP_WIDTH + nx;
+        if (reachable.has(key) || !this.canWalkOn(room, nx, ny)) continue;
+        reachable.add(key);
+        route.push({ x: nx, y: ny });
+      }
+    }
     const emptyPositions: { x: number; y: number }[] = [];
-    for (let y = 3; y < GAME_CONSTANTS.MAP_HEIGHT - 3; y++) {
-      for (let x = 3; x < GAME_CONSTANTS.MAP_WIDTH - 3; x++) {
-        if (room.map[y][x] === TileType.EMPTY) {
+    for (let y = 2; y < GAME_CONSTANTS.MAP_HEIGHT - 2; y++) {
+      for (let x = 2; x < GAME_CONSTANTS.MAP_WIDTH - 2; x++) {
+        const safe = spawns.every((spawn) => Math.abs(x - spawn.x) + Math.abs(y - spawn.y) >= 7);
+        const bossArea = config.boss && x >= 7 && x <= 8 && y >= 6 && y <= 7;
+        if (safe && !bossArea && room.map[y][x] === TileType.EMPTY && reachable.has(y * GAME_CONSTANTS.MAP_WIDTH + x)) {
           emptyPositions.push({ x, y });
         }
       }
     }
 
     // Sinh quái vật
-    room.monsters = this.pveWaveService.spawnMonstersForWave(config, emptyPositions);
-    if (waveNumber === 1) {
-      for (const monster of room.monsters) {
-        monster.maxHp = 50;
-        monster.hp = 50;
-      }
+    emptyPositions.sort((a, b) => Math.abs(a.x - 7) + Math.abs(a.y - 6) - Math.abs(b.x - 7) - Math.abs(b.y - 6));
+    const partySize = Math.max(1, index);
+    const enemyLimit = Math.min(waveNumber <= 4 ? waveNumber + 1 : 6 + Math.floor(waveNumber / 5), config.totalMonsters);
+    const roomEnemyLimit = Math.min(config.totalMonsters, enemyLimit + (waveNumber === 1 ? 0 : partySize - 1));
+    room.monsters = this.pveWaveService.spawnMonstersForWave(config, emptyPositions).slice(0, roomEnemyLimit);
+    for (const monster of room.monsters) {
+      const hp = waveNumber <= 4 ? 50 : Math.max(50, Math.round(monster.maxHp * (partySize === 1 ? 0.58 : 0.75)));
+      monster.maxHp = monster.hp = hp;
+      monster.damage = Math.max(4, Math.round(monster.damage * (waveNumber === 1 ? .27 : waveNumber <= 5 ? .46 : .62)));
     }
 
     // Sinh Boss nếu có
@@ -681,6 +705,8 @@ export class GameService {
         Math.floor(GAME_CONSTANTS.MAP_HEIGHT / 2),
       );
       if (room.boss) {
+        room.boss.maxHp = Math.round(room.boss.maxHp * Math.min(0.82, 0.38 + partySize * 0.11));
+        room.boss.hp = room.boss.currentHp = room.boss.maxHp;
         for (let y = room.boss.y; y < room.boss.y + room.boss.height; y++) {
           for (let x = room.boss.x; x < room.boss.x + room.boss.width; x++) {
             room.map[y][x] = TileType.EMPTY;
@@ -742,9 +768,11 @@ export class GameService {
           monster.lastAttackAt = now;
           route.target.takeDamage(monster.damage, false);
         }
-      } else if (this.canWalkOn(room, route.nextX, route.nextY)) {
+      } else if (now >= monster.nextMoveAt && this.canWalkOn(room, route.nextX, route.nextY) &&
+        !room.monsters.some((other) => other !== monster && other.isAlive && other.x === route.nextX && other.y === route.nextY)) {
         monster.x = route.nextX;
         monster.y = route.nextY;
+        monster.nextMoveAt = now + Math.max(360, (room.wave <= 4 ? 760 : 630) / monster.speed);
       }
     }
   }
@@ -758,21 +786,22 @@ export class GameService {
     if (!boss || !boss.isAlive) return;
 
     // Boss di chuyển tuần tự
-    if (room.tick % 5 === 0) {
-      const target = alivePlayers[0];
+    if (room.tick % (boss.rageMode ? 8 : 11) === 0 && !room.nuclearWarning) {
+      const target = alivePlayers.reduce<PlayerEntity | undefined>((nearest, candidate) => {
+        const distance = (player: PlayerEntity) => Math.abs(player.x - boss.x) + Math.abs(player.y - boss.y);
+        return !nearest || distance(candidate) < distance(nearest) ? candidate : nearest;
+      }, undefined);
       if (target) {
         const dx = target.x - boss.x;
         const dy = target.y - boss.y;
-        let stepX = boss.x;
-        let stepY = boss.y;
-        if (Math.abs(dx) > Math.abs(dy)) {
-          stepX += dx > 0 ? 1 : -1;
-        } else {
-          stepY += dy > 0 ? 1 : -1;
-        }
-        if (this.canWalkOn(room, stepX, stepY)) {
-          boss.x = stepX;
-          boss.y = stepY;
+        const steps = [[Math.sign(dx), 0], [0, Math.sign(dy)]];
+        if (Math.abs(dy) > Math.abs(dx)) steps.reverse();
+        const step = steps.find(([sx, sy]) => (sx || sy) &&
+          this.canWalkOn(room, boss.x + sx, boss.y + sy) &&
+          !alivePlayers.some(player => player.x === boss.x + sx && player.y === boss.y + sy));
+        if (step) {
+          boss.x += step[0];
+          boss.y += step[1];
         }
       }
     }
@@ -785,13 +814,28 @@ export class GameService {
     const p = payload as Record<string, unknown> | undefined;
 
     switch (action) {
+      case 'ULTIMATE': {
+        if (room.nuclearWarning) break;
+        const patterns = {
+          FOREST_KING: 'cross', DESERT_SERPENT: 'row',
+          FROST_GOLEM: 'ring', INFERNO_TITAN: 'diagonal', VOID_OVERLORD: undefined,
+        } as const;
+        const origin = boss.type === 'DESERT_SERPENT' ? alivePlayers[0] ?? boss : boss;
+        room.nuclearWarning = {
+          x: Math.round(origin.x), y: Math.round(origin.y),
+          radius: boss.type === 'DESERT_SERPENT' ? 4 : 3,
+          pattern: patterns[boss.type], explodeAt: now + 2400,
+        };
+        break;
+      }
       case 'SPAWN_MINIONS': {
-        const count = (p?.count as number) || 3;
+        const count = Math.max(0, Math.min((p?.count as number) || 3,
+          5 - room.monsters.filter((monster) => monster.isAlive).length));
         const occupied = [...alivePlayers, ...room.monsters.filter((monster) => monster.isAlive)];
         const positions = room.map.flatMap((row, y) => row.flatMap((_, x) => {
           const distance = Math.abs(x - boss.x) + Math.abs(y - boss.y);
           return distance > 0 && distance <= 3 && this.canWalkOn(room, x, y) &&
-            !occupied.some((entity) => entity.x === x && entity.y === y)
+            !occupied.some((entity) => Math.abs(entity.x - x) + Math.abs(entity.y - y) <= 1)
             ? [{ x, y, distance }] : [];
         })).sort((a, b) => a.distance - b.distance);
         positions.slice(0, count).forEach(({ x, y }, index) => {
@@ -804,7 +848,7 @@ export class GameService {
         const dur = (p?.durationMs as number) || 1500;
         for (const pid of pIds) {
           const target = room.players.get(pid);
-          if (target) target.applyStun(dur);
+          if (target) target.applyStun(Math.min(600, dur));
         }
         break;
       }
@@ -814,17 +858,16 @@ export class GameService {
         break;
       }
       case 'DASH': {
-        boss.x = (p?.targetX as number) || boss.x;
-        boss.y = (p?.targetY as number) || boss.y;
+        this.repositionBoss(room, boss, alivePlayers, Number(p?.targetX), Number(p?.targetY));
         break;
       }
       case 'FREEZE_NEARBY_BOMBS': {
         const rad = (p?.radius as number) || 5;
         const delay = (p?.delayAddedMs as number) || 3000;
         for (const bomb of room.bombs) {
-          if (Math.hypot(bomb.x - boss.x, bomb.y - boss.y) <= rad) {
+          if (!bomb.isFrozen && Math.hypot(bomb.x - boss.x, bomb.y - boss.y) <= rad) {
             bomb.isFrozen = true;
-            bomb.explodeAt += delay;
+            bomb.explodeAt += Math.min(1100, delay);
           }
         }
         break;
@@ -833,7 +876,7 @@ export class GameService {
         const pid = p?.targetPlayerId as string | undefined;
         if (pid) {
           const target = room.players.get(pid);
-          if (target) target.applyFreeze((p?.durationMs as number) || 2000);
+          if (target) target.applyFreeze(Math.min(750, (p?.durationMs as number) || 750));
         }
         break;
       }
@@ -850,7 +893,7 @@ export class GameService {
           const dx = Math.abs(player.x - cx);
           const dy = Math.abs(player.y - cy);
           if ((dx === 0 && dy <= 2) || (dy === 0 && dx <= 2)) {
-            player.takeDamage(40, false);
+            player.takeDamage(24, false);
           }
         }
         break;
@@ -874,15 +917,14 @@ export class GameService {
         break;
       }
       case 'TELEPORT_TO_PLAYER': {
-        boss.x = (p?.targetX as number) || boss.x;
-        boss.y = (p?.targetY as number) || boss.y;
+        this.repositionBoss(room, boss, alivePlayers, Number(p?.targetX), Number(p?.targetY));
         break;
       }
       case 'TRIGGER_NUCLEAR_WARNING': {
         room.nuclearWarning = {
           x: Math.round(boss.x),
           y: Math.round(boss.y),
-          radius: (p?.radius as number) || 6,
+          radius: Math.min(4, (p?.radius as number) || 4),
           explodeAt: now + ((p?.warningMs as number) || 4000),
         };
         break;
@@ -890,13 +932,20 @@ export class GameService {
     }
   }
 
+  private repositionBoss(room: InternalRoom, boss: BaseBossEntity, players: PlayerEntity[], x: number, y: number): void {
+    const landing = [[x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2]]
+      .find(([tx, ty]) => Number.isInteger(tx) && Number.isInteger(ty) && this.canWalkOn(room, tx, ty) &&
+        players.every(player => Math.abs(player.x - tx) + Math.abs(player.y - ty) >= 2));
+    if (landing) [boss.x, boss.y] = landing;
+  }
+
   private triggerNuclearExplosion(
     room: InternalRoom,
-    warning: { x: number; y: number; radius: number },
+    warning: BossWarning,
   ): void {
     for (let dy = -warning.radius; dy <= warning.radius; dy++) {
       for (let dx = -warning.radius; dx <= warning.radius; dx++) {
-        if (Math.hypot(dx, dy) <= warning.radius) {
+        if (isBossHazardTile(warning, warning.x + dx, warning.y + dy)) {
           const nx = warning.x + dx;
           const ny = warning.y + dy;
           if (nx >= 0 && nx < GAME_CONSTANTS.MAP_WIDTH && ny >= 0 && ny < GAME_CONSTANTS.MAP_HEIGHT) {
@@ -908,8 +957,8 @@ export class GameService {
 
     // Sát thương cực lớn cho toàn bộ người chơi trong phạm vi
     for (const player of room.players.values()) {
-      if (player.isAlive && Math.hypot(player.x - warning.x, player.y - warning.y) <= warning.radius) {
-        player.takeDamage(85, false);
+      if (player.isAlive && isBossHazardTile(warning, player.x, player.y)) {
+        player.takeDamage(32, false);
       }
     }
   }
@@ -954,7 +1003,9 @@ export class GameService {
     for (const cell of cells) {
       for (const player of room.players.values()) {
         if (player.isAlive && Math.round(player.x) === cell.x && Math.round(player.y) === cell.y) {
-          player.takeDamage(50, room.gameMode === 'PVP');
+          const damage = room.gameMode === 'PVP' ? 50 :
+            bomb.ownerId === room.boss?.id ? 26 : bomb.ownerId === player.id ? 25 : 12;
+          player.takeDamage(damage, room.gameMode === 'PVP');
         }
       }
 
@@ -1129,6 +1180,7 @@ export class GameService {
       coinsDropped: [...room.coinsDropped],
       sandstormActive: room.sandstormActive,
       nuclearWarning: room.nuclearWarning,
+      entranceEndsAt: room.entranceEndsAt,
     };
   }
 }
