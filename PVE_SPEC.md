@@ -2,6 +2,10 @@
 
 Chủ phòng chọn PvE và chờ các thành viên báo sẵn sàng. Máy chủ quản lý bàn đấu, tiến độ và kết quả chung qua 20 đợt. Cả đội dọn quái và boss, rồi dùng xu trong cửa hàng giữa các đợt. Sau khi dọn hết đợt 20, đội thắng nếu còn ít nhất một người sống.
 
+Cửa hàng mở đến khi tất cả thành viên còn sống bấm **Tiếp tục**. Người đã sẵn sàng có thể đổi ý khi đang chờ đồng đội. Bom còn trên sân được dọn lúc cửa hàng mở.
+
+Quái bắn xa cần đường ngắm thông thoáng, đánh dấu ô đích trước khi bắn. Quái tự nổ đánh dấu ô sát thương trước khi phát nổ. Quái nhanh và tinh anh có thể đổi đường khi nhận diện bom sắp nổ. Boss tìm đường trên lưới để tiếp cận người chơi.
+
 | Đợt | Thủ lĩnh | Tạo hình | Cơ chế |
 | --- | --- | --- | --- |
 | 5 | Vua Rừng Rậm | Giáp gỗ, sừng cành cây, lõi xanh | Triệu hồi quái trên ô đi được, giậm đất gây choáng |

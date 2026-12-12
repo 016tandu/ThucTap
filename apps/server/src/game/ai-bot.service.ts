@@ -1,5 +1,6 @@
 import {
   GAME_CONSTANTS,
+  playerStepMs,
   TileType,
   type Direction,
   type PlayerInputPayload,
@@ -14,6 +15,107 @@ export interface GameStateForAI {
 }
 
 export class AiBotService {
+  private static readonly moves = [
+    { dx: 0, dy: -1, dir: 'UP' }, { dx: 0, dy: 1, dir: 'DOWN' },
+    { dx: -1, dy: 0, dir: 'LEFT' }, { dx: 1, dy: 0, dir: 'RIGHT' },
+  ] as const;
+
+  private static blastTiles(map: number[][], x: number, y: number, range: number) {
+    const cells = [{ x, y }];
+    for (const { dx, dy } of this.moves) {
+      for (let step = 1; step <= range; step++) {
+        const tx = x + dx * step;
+        const ty = y + dy * step;
+        const tile = map[ty]?.[tx];
+        if (tile === undefined || tile === TileType.HARD_WALL) break;
+        cells.push({ x: tx, y: ty });
+        if (tile === TileType.SOFT_BOX) break;
+      }
+    }
+    return cells;
+  }
+
+  static blastDeadlines(map: number[][], bombs: BombState[]): number[][] {
+    const deadlines = map.map(row => row.map(() => Infinity));
+    for (const bomb of bombs) {
+      for (const { x, y } of this.blastTiles(map, bomb.x, bomb.y, bomb.range)) {
+        if (deadlines[y]?.[x] !== undefined) deadlines[y][x] = Math.min(deadlines[y][x], bomb.explodeAt);
+      }
+    }
+    return deadlines;
+  }
+
+  private static escapeBeforeBlast(
+    x: number, y: number, map: number[][], bombs: BombState[], now: number, stepMs: number,
+    deadlines = this.blastDeadlines(map, bombs),
+  ): Direction {
+    const width = map[0].length;
+    const visited = new Set([y * width + x]);
+    const route: { x: number; y: number; cost: number; first: Direction }[] = [{ x, y, cost: 0, first: 'NONE' }];
+    for (let i = 0; i < route.length; i++) {
+      const current = route[i];
+      if (deadlines[current.y][current.x] === Infinity) return current.first;
+      const departure = now + current.cost + GAME_CONSTANTS.TICK_INTERVAL_MS;
+      if (deadlines[current.y][current.x] <= departure) continue;
+      for (const { dx, dy, dir } of this.moves) {
+        const nx = current.x + dx;
+        const ny = current.y + dy;
+        const key = ny * width + nx;
+        if (visited.has(key) || !this.canStep(nx, ny, map, bombs, x, y)) continue;
+        const cost = current.cost + stepMs * (map[ny][nx] === TileType.QUICKSAND ? 1.25 : 1);
+        if (deadlines[ny][nx] <= now + cost + GAME_CONSTANTS.TICK_INTERVAL_MS) continue;
+        visited.add(key);
+        route.push({ x: nx, y: ny, cost, first: current.first === 'NONE' ? dir : current.first });
+      }
+    }
+    return 'NONE';
+  }
+
+  private static tacticalAction(
+    x: number, y: number, range: number, canPlant: boolean, map: number[][], bombs: BombState[],
+    enemies: { x: number; y: number }[], now: number, stepMs: number,
+    deadlines: number[][],
+  ): { direction: Direction; placeBomb: boolean } {
+    const width = map[0].length;
+    const visited = new Set([y * width + x]);
+    const route: { x: number; y: number; steps: number; first: Direction }[] = [{ x, y, steps: 0, first: 'NONE' }];
+    let best: Direction = 'NONE';
+    let bestScore = -Infinity;
+    for (let i = 0; i < route.length; i++) {
+      const tile = route[i];
+      const splash = this.blastTiles(map, tile.x, tile.y, range);
+      const hits = splash.filter(cell => enemies.some(enemy => enemy.x === cell.x && enemy.y === cell.y)).length;
+      const boxes = splash.filter(cell => map[cell.y]?.[cell.x] === TileType.SOFT_BOX).length;
+      const distance = Math.min(12, ...enemies.map(enemy => Math.abs(enemy.x - tile.x) + Math.abs(enemy.y - tile.y)));
+      const score = hits * 26 + Math.min(boxes, 3) * 7 - distance - tile.steps * 2.2;
+      if (score > bestScore) {
+        if (tile.steps === 0 && canPlant && (hits || boxes)) {
+          const planted: BombState = {
+            id: 'preview', ownerId: 'preview', x, y, range, plantedAt: now,
+            explodeAt: now + GAME_CONSTANTS.BOMB_TIMER_MS,
+          };
+          const escape = this.escapeBeforeBlast(x, y, map, [...bombs, planted], now, stepMs);
+          if (escape !== 'NONE') {
+            best = 'NONE';
+            bestScore = score + 2;
+          }
+        } else if (tile.steps > 0) {
+          bestScore = score;
+          best = tile.first;
+        }
+      }
+      if (tile.steps >= 14) continue;
+      for (const { dx, dy, dir } of this.moves) {
+        const nx = tile.x + dx;
+        const ny = tile.y + dy;
+        const key = ny * width + nx;
+        if (visited.has(key) || !this.canStep(nx, ny, map, bombs, x, y) || deadlines[ny][nx] !== Infinity) continue;
+        visited.add(key);
+        route.push({ x: nx, y: ny, steps: tile.steps + 1, first: tile.first === 'NONE' ? dir : tile.first });
+      }
+    }
+    return { direction: best, placeBomb: best === 'NONE' && bestScore !== -Infinity };
+  }
   /**
    * 1. Tính toán ma trận Danger Map (các ô nằm trong tầm nổ chữ thập của tất cả bom đang đếm ngược)
    */
@@ -339,15 +441,21 @@ export class AiBotService {
     bombs: BombState[],
     enemies: { x: number; y: number }[],
     currentTick: number,
+    now = Date.now(),
+    speed = GAME_CONSTANTS.DEFAULT_SPEED as number,
   ): PlayerInputPayload {
-    const dangerMap = this.getDangerMap(map, bombs);
     const startX = Math.round(botX);
     const startY = Math.round(botY);
-    const inDanger = dangerMap[startY]?.[startX] ?? false;
+    const deadlines = this.blastDeadlines(map, bombs);
+    const inDanger = (deadlines[startY]?.[startX] ?? Infinity) < Infinity;
+    const stepMs = playerStepMs(speed);
 
     // ƯU TIÊN 1: NÉ BOM SINH TỒN
     if (inDanger) {
-      const escapeDir = this.findEscapeDirection(botX, botY, map, bombs, dangerMap);
+      const timedEscape = this.escapeBeforeBlast(startX, startY, map, bombs, now, stepMs, deadlines);
+      const escapeDir = timedEscape === 'NONE'
+        ? this.findEscapeDirection(botX, botY, map, bombs, deadlines.map(row => row.map(time => time < Infinity)))
+        : timedEscape;
       return {
         direction: escapeDir,
         placeBomb: false, // CẤM ĐẶT BOM KHI ĐANG NÉ
@@ -356,17 +464,8 @@ export class AiBotService {
     }
 
     // ƯU TIÊN 2 & 3: TẤN CÔNG & ĐẶT BOM AN TOÀN
-    const attackAction = this.findAttackAction(
-      botX,
-      botY,
-      botBombCount,
-      botMaxBombs,
-      botBombRange,
-      map,
-      bombs,
-      dangerMap,
-      enemies,
-    );
+    const attackAction = this.tacticalAction(startX, startY, botBombRange, botBombCount < botMaxBombs,
+      map, bombs, enemies, now, stepMs, deadlines);
 
     return {
       direction: attackAction.direction,

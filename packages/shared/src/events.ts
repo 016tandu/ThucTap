@@ -38,6 +38,7 @@ export const WS_EVENTS = {
     WAVE_START: 'pve:wave-start',
     WAVE_COMPLETE: 'pve:wave-complete',
     SHOP_BUY: 'pve:shop-buy',
+    SHOP_READY: 'pve:shop-ready',
     SHOP_UPDATE: 'pve:shop-update',
     BOSS_SKILL: 'pve:boss-skill',
     SANDSTORM: 'pve:sandstorm',

@@ -35,6 +35,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
     let lastFrame = 0;
     let latest: GameSnapshot | null = null;
     const playerSteps = new Map<string, StepAnimation>();
+    const monsterSteps = new Map<string, StepAnimation>();
     let defeatedBoss: { boss: NonNullable<GameSnapshot['boss']>; started: number } | null = null;
     const blastEffects = new Map<number, number>();
     const tileSize = GAME_CONSTANTS.TILE_SIZE;
@@ -65,7 +66,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       if (latest !== snapshot) {
         const sameRound = latest !== null && snapshot.tick > latest.tick &&
           latest.wave === snapshot.wave && latest.biome === snapshot.biome;
-        if (!sameRound) playerSteps.clear();
+        if (!sameRound) {
+          playerSteps.clear();
+          monsterSteps.clear();
+        }
         if (sameRound && latest) {
           for (const id of playerSteps.keys()) {
             if (!snapshot.players[id]?.isAlive) playerSteps.delete(id);
@@ -85,6 +89,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
             } else if (distance > 2) {
               playerSteps.delete(player.id);
             }
+          }
+          const previousMonsters = new Map(latest.monsters?.map(monster => [monster.id, monster]));
+          for (const monster of snapshot.monsters ?? []) {
+            const old = previousMonsters.get(monster.id);
+            if (!monster.isAlive || !old?.isAlive) {
+              monsterSteps.delete(monster.id);
+              continue;
+            }
+            if (monster.x === old.x && monster.y === old.y) continue;
+            monsterSteps.set(monster.id, { x: old.x, y: old.y, started: frameTime, duration: 230 });
           }
         }
         if (!sameRound) defeatedBoss = null;
@@ -246,7 +260,15 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
 
       // 6. Draw Minions / Monsters
       if (snapshot.monsters && snapshot.monsters.length > 0) {
-        tilemapManager.drawMonsters(ctx, snapshot.monsters);
+        tilemapManager.drawMonsters(ctx, snapshot.monsters, monster => {
+          const step = monsterSteps.get(monster.id);
+          if (!step) return monster;
+          const progress = Math.min(1, (frameTime - step.started) / step.duration);
+          return {
+            x: step.x + (monster.x - step.x) * progress,
+            y: step.y + (monster.y - step.y) * progress,
+          };
+        });
       }
 
       // 7. Draw Boss

@@ -280,23 +280,22 @@ try {
   assert(player.coins === GAME_CONSTANTS.FIRST_WAVE_REWARD, 'The reward is granted only once');
   player.coins = 55;
   assert(coOp.buyShopItem('verify-wave', 'co-op', 'armor_alloy').success, 'Upgrade can be bought during the shop');
-  assert(player.bombCount === 1, 'An armed bomb exists before the transition');
+  assert(room.bombs.length === 0 && player.bombCount === 0, 'The shop clears armed bombs');
   player.maxBombs = 2;
   player.x = 1;
   player.y = 2;
   coOp.handlePlayerInput('verify-wave', 'co-op', { direction: 'NONE', placeBomb: true });
-  assert(room.bombs.length === 1, 'Shop phase blocks new bombs');
+  assert(room.bombs.length === 0, 'Shop phase blocks new bombs');
   player.isAlive = false;
   assert(!coOp.buyShopItem('verify-wave', 'co-op', 'armor_alloy').success, 'Defeated player cannot buy upgrades');
   player.isAlive = true;
   player.x = 2;
   player.y = 2;
-  room.shopCountdown = 1;
-  room.tick = GAME_CONSTANTS.TICK_RATE_HZ - 1;
+  assert(!coOp.setShopReady('verify-wave', 'co-op', 0, true), 'Stale ready messages cannot close a later shop');
+  assert(coOp.setShopReady('verify-wave', 'co-op', 1, true), 'Solo player can continue from the shop');
   coOp.updateRoomGameLoop(room);
-  assert(room.pvePhase === 'WAVE_PREPARE', 'Closing the shop schedules the next wave');
-  await new Promise((resolve) => setTimeout(resolve, 2150));
-  assert(state.wave === 2 && state.pvePhase === 'WAVE_ACTIVE', 'Wave 2 starts after preparation');
+  state = coOp.getCurrentSnapshot('verify-wave');
+  assert(state.wave === 2 && state.pvePhase === 'WAVE_ACTIVE', 'Wave 2 starts after the player chooses to continue');
   assert(state.bombs.length === 0 && player.bombCount === 0, 'New wave clears bombs and restores capacity');
   assert(room.map[player.y][player.x] === TileType.EMPTY, 'Player starts the new wave on a walkable tile');
   assert(player.defense === 5 && player.coins === 15, 'Purchased defense and coin balance survive the transition');
@@ -326,6 +325,26 @@ navigation.updateMonstersAI(routeRoom, [runner], walker.nextMoveAt - 1);
 assert(walker.x === 3 && walker.y === 2, 'PvE monster waits between steps');
 navigation.updateMonstersAI(routeRoom, [runner], walker.nextMoveAt);
 assert(walker.x === 2 && walker.y === 2, 'PvE monster follows the route toward the player');
+
+const lane = Array.from({ length: 9 }, (_, y) => Array.from({ length: 9 }, (_, x) =>
+  x === 0 || y === 0 || x === 8 || y === 8 ? TileType.HARD_WALL : TileType.EMPTY));
+const firingPosition = AiBotService.makeDecision(2, 4, 0, 1, 4, lane, [], [{ x: 5, y: 4 }], 0);
+assert(firingPosition.placeBomb, 'PvP bot attacks a target in blast range before reaching the adjacent tile');
+lane[4][3] = TileType.HARD_WALL;
+const blockedShot = AiBotService.makeDecision(2, 4, 0, 1, 4, lane, [], [{ x: 5, y: 4 }], 0);
+assert(!blockedShot.placeBomb, 'A wall blocks the PvP bot from treating an opponent as a bomb target');
+
+const archer = new Monster('route-archer', 'RANGED', 3, 1);
+routeRoom.map[1][2] = TileType.EMPTY;
+routeRoom.monsters = [archer];
+const aimTime = Date.now();
+navigation.updateMonstersAI(routeRoom, [runner], aimTime);
+assert(archer.attackCue?.x === 1 && archer.attackCue?.resolvesAt > aimTime,
+  'Ranged monsters warn the aimed tile before firing');
+const hpBeforeDodge = runner.hp;
+runner.y = 2;
+navigation.updateMonstersAI(routeRoom, [runner], aimTime + 1000);
+assert(runner.hp === hpBeforeDodge && !archer.attackCue, 'A player can dodge the ranged attack by leaving the marked tile');
 
 console.log('\n======================================================');
 const campaign = new GameService(waveService);
@@ -420,19 +439,12 @@ for (let wave = 1; wave <= 20; wave++) {
   progression.updatePvELoop(progressionRoom, Date.now());
   if (wave === 20) break;
   assert(progressionRoom.pvePhase === 'SHOP_PHASE', `Wave ${wave} opens the team shop`);
-  progressionRoom.tick = GAME_CONSTANTS.TICK_RATE_HZ;
-  progressionRoom.shopCountdown = 1;
-  let advance;
-  const realTimeout = globalThis.setTimeout;
-  try {
-    globalThis.setTimeout = (callback) => { advance = callback; };
-    progression.updatePvELoop(progressionRoom, Date.now());
-  } finally {
-    globalThis.setTimeout = realTimeout;
-  }
-  assert(progressionRoom.pvePhase === 'WAVE_PREPARE' && typeof advance === 'function',
-    `Wave ${wave} schedules the next wave after shopping`);
-  advance?.();
+  progression.setShopReady('verify-full-pve', 'first', wave, true);
+  progression.updatePvELoop(progressionRoom, Date.now() + 120000);
+  assert(progressionRoom.pvePhase === 'SHOP_PHASE', `Shop ${wave} waits for the second player without a timer`);
+  progression.setShopReady('verify-full-pve', 'second', wave, true);
+  progression.updatePvELoop(progressionRoom, Date.now());
+  assert(progressionRoom.wave === wave + 1, `Both players can start wave ${wave + 1}`);
 }
 assert(progressionRoom.status === 'ENDED' && progressionRoom.winnerId !== null,
   'Sequential campaign reaches victory after wave 20');

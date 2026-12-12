@@ -396,12 +396,31 @@ export class TilemapManager {
   /**
    * Vẽ Quái Thường (Minions)
    */
-  public drawMonsters(ctx: CanvasRenderingContext2D, monsters: MonsterEntity[]) {
+  public drawMonsters(ctx: CanvasRenderingContext2D, monsters: MonsterEntity[],
+    position: (monster: MonsterEntity) => { x: number; y: number }) {
+    for (const monster of monsters) {
+      const cue = monster.isAlive ? monster.attackCue : undefined;
+      if (!cue) continue;
+      const size = this.tileSize;
+      ctx.save();
+      ctx.strokeStyle = '#fbbf24';
+      ctx.fillStyle = 'rgba(251, 113, 43, .28)';
+      ctx.lineWidth = 2;
+      const offsets = monster.type === 'KAMIKAZE' ? [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]] : [[0, 0]];
+      for (const [dx, dy] of offsets) {
+        const x = (cue.x + dx) * size;
+        const y = (cue.y + dy) * size;
+        ctx.fillRect(x, y, size, size);
+        ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+      }
+      ctx.restore();
+    }
     for (const m of monsters) {
       if (!m.isAlive) continue;
 
-      const px = m.x * this.tileSize;
-      const py = m.y * this.tileSize;
+      const { x, y } = position(m);
+      const px = x * this.tileSize;
+      const py = y * this.tileSize;
       const radius = this.tileSize / 2 - 6;
 
       ctx.save();

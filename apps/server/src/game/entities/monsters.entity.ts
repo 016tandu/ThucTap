@@ -19,6 +19,7 @@ export class Monster implements MonsterEntity {
   attackCooldown: number;
   lastAttackAt: number;
   nextMoveAt = 0;
+  attackCue?: MonsterEntity['attackCue'];
   direction: Direction;
 
   constructor(id: string, type: MonsterType, x: number, y: number) {
@@ -127,6 +128,7 @@ export class Monster implements MonsterEntity {
       attackCooldown: this.attackCooldown,
       lastAttackAt: this.lastAttackAt,
       direction: this.direction,
+      attackCue: this.attackCue,
     };
   }
 }

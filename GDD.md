@@ -81,7 +81,7 @@ Sudden death trong sơ đồ trên là đề xuất thiết kế. Bản hiện t
 Khi đội hoàn thành đợt 20, màn vinh danh **Hộ Vệ Đấu Trường** hiện tên thành viên và cho phép mỗi người tải thẻ chiến thắng PNG. Xem [đặc tả PvE](PVE_SPEC.md) để đối chiếu tạo hình, hiệu ứng và cách nghiệm thu.
 
 ### 5.2 Cửa Hàng Nâng Cấp Inter-Wave
-Sau mỗi Wave dọn sạch quái vật, phòng chuyển sang `SHOP_PHASE` đếm ngược 20 giây:
+Sau mỗi đợt dọn sạch quái, phòng vào `SHOP_PHASE`. Cửa hàng mở đến khi toàn bộ người chơi còn sống bấm **Tiếp tục**:
 - **Hồi Máu Cấp Tốc:** Refill 50 HP (30 Coins).
 - **Tăng Máu Tối Đa:** +20 Max HP (50 Coins).
 - **Giáp Hợp Kim:** +5% Defense (40 Coins).

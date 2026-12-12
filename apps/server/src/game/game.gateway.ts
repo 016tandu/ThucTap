@@ -236,6 +236,14 @@ export class GameGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.gameService.handlePlayerInput(payload.roomId, client.id, payload.input);
   }
 
+  @SubscribeMessage(WS_EVENTS.PVE.SHOP_READY)
+  handleShopReady(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { roomId: string; wave: number; ready: boolean },
+  ) {
+    if (payload) this.gameService.setShopReady(payload.roomId, client.id, payload.wave, payload.ready);
+  }
+
   @SubscribeMessage(WS_EVENTS.PVE.SHOP_BUY)
   handleShopBuy(
     @ConnectedSocket() client: Socket,

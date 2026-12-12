@@ -33,6 +33,8 @@ export class BotEntity extends PlayerEntity {
       bombs,
       enemies,
       currentTick,
+      Date.now(),
+      this.speed,
     );
   }
 

@@ -71,7 +71,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
               </strong>
             </div>
             {snapshot.pvePhase === 'SHOP_PHASE' && (
-              <div className="shop-phase-badge">🛒 Cửa Hàng: {snapshot.shopCountdown}s</div>
+              <div className="shop-phase-badge">Cửa hàng giữa đợt</div>
             )}
           </div>
         )}

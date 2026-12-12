@@ -54,7 +54,10 @@ const CLIENT_SHOP_ITEMS: ShopItem[] = [
 ];
 
 interface ShopModalProps {
-  countdown: number;
+  ready: boolean;
+  readyCount: number;
+  teamSize: number;
+  onReady: (ready: boolean) => void;
   wave: number;
   player: PlayerState | undefined;
   onBuyItem: (itemId: string) => void;
@@ -62,7 +65,7 @@ interface ShopModalProps {
   result: string | null;
 }
 
-export const ShopModal: React.FC<ShopModalProps> = ({ countdown, wave, player, onBuyItem, isConnected, result }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({ ready, readyCount, teamSize, onReady, wave, player, onBuyItem, isConnected, result }) => {
   const coins = player?.coins ?? 0;
 
   return (
@@ -73,7 +76,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, wave, player, o
           <div className="shop-title-group">
             <span className="shop-icon">🛒</span>
             <div>
-              <h3>CỬA HÀNG CHIẾN BINH (INTER-WAVE SHOP)</h3>
+              <h3>Cửa hàng chiến binh</h3>
               <p className="shop-subtitle">
                 {wave === 1 && player?.isAlive
                   ? `Thưởng hoàn thành đợt 1: +${GAME_CONSTANTS.FIRST_WAVE_REWARD} xu`
@@ -85,9 +88,6 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, wave, player, o
             <div className="shop-coin-badge">
               <span className="coin-icon">💰</span>
               <span className="coin-amount">{coins} Xu</span>
-            </div>
-            <div className="shop-timer-badge">
-              ⏳ <span>{countdown}s</span>
             </div>
           </div>
         </div>
@@ -131,6 +131,11 @@ export const ShopModal: React.FC<ShopModalProps> = ({ countdown, wave, player, o
               </div>
             );
           })}
+        </div>
+        <div className="shop-continue">
+          <span>{teamSize > 1 ? `${readyCount}/${teamSize} người còn sống đã sẵn sàng` : 'Chọn nâng cấp trước khi vào đợt mới.'}</span>
+          <button className="btn btn-primary" disabled={!isConnected || !player?.isAlive}
+            onClick={() => onReady(!ready)}>{ready ? 'Hủy sẵn sàng' : 'Tiếp tục'}</button>
         </div>
       </div>
     </div>

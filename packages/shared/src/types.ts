@@ -123,6 +123,7 @@ export interface CoinDrop {
 export type MonsterType = 'MELEE' | 'RANGED' | 'SPEED' | 'KAMIKAZE' | 'TANK' | 'ELITE';
 
 export interface MonsterEntity {
+  attackCue?: { x: number; y: number; resolvesAt: number };
   id: string;
   type: MonsterType;
   name: string;
@@ -209,7 +210,7 @@ export interface GameSnapshot {
   // PvE fields
   wave?: number;
   pvePhase?: PvEPhase;
-  shopCountdown?: number;
+  shopReadyIds?: string[];
   boss?: BossEntity | null;
   monsters?: MonsterEntity[];
   coinsDropped?: CoinDrop[];

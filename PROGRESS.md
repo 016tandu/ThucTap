@@ -116,7 +116,7 @@ Trong lượt đầu, nút bắt đầu co giãn liên tục và thao tác Space
 - [x] Thêm nút Back‑to‑Lobby trong HUD.
 - [x] **Chế độ PvE Co-Op 20 Waves & 5 Bosses độc đáo (Forest King, Desert Serpent, Frost Golem, Inferno Titan, Void Overlord).**
 - [x] **Hệ thống Đa bản đồ & Địa hình đặc sắc (Làng Mạc - Bụi cây, Sa Mạc - Cát lầy, Băng Giá - Mặt băng).**
-- [x] **Cửa hàng Inter-Wave (20s countdown) & Hệ thống chỉ số RPG (HP, Defense, Speed, CDR, Coins).**
+- [x] **Cửa hàng giữa đợt với nút Tiếp tục và hệ thống chỉ số RPG (HP, Defense, Speed, CDR, Coins).**
 
 ### 🟣 Giai đoạn 5: Đóng gói & Báo cáo Tốt nghiệp (Tuần 9 - 10)
 - [x] Đóng gói toàn bộ hệ thống bằng Docker Compose (Server, Client, Redis, Postgres).

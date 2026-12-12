@@ -354,7 +354,12 @@ export function App() {
           {/* Inter-Wave Shop Modal */}
           {shopOpen && gameSnapshot && !gameSnapshot.isGameOver && (
             <ShopModal
-              countdown={gameSnapshot.shopCountdown || 0}
+              ready={gameSnapshot.shopReadyIds?.includes(socket.id || socketId) ?? false}
+              readyCount={gameSnapshot.shopReadyIds?.length ?? 0}
+              teamSize={Object.values(gameSnapshot.players).filter(player => player.isAlive).length}
+              onReady={(ready) => currentRoom && socket.emit(WS_EVENTS.PVE.SHOP_READY, {
+                roomId: currentRoom.id, wave: gameSnapshot.wave ?? 1, ready,
+              })}
               wave={gameSnapshot.wave ?? 1}
               player={gameSnapshot.players[socket.id || socketId]}
               onBuyItem={handleBuyShopItem}

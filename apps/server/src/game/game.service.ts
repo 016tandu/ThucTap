@@ -24,6 +24,7 @@ import { PlayerEntity } from './entities/player.entity';
 import { BotEntity } from './entities/bot.entity';
 import { Monster } from './entities/monsters.entity';
 import { BaseBossEntity } from './entities/boss.entity';
+import { AiBotService } from './ai-bot.service';
 import { PvEWaveService, SHOP_ITEMS } from './pve-wave.service';
 
 interface InternalRoom {
@@ -45,14 +46,13 @@ interface InternalRoom {
   timeRemainingSec: number;
   matchEndsAt?: number;
   startedWithOpponents?: boolean;
-  waveTransition?: NodeJS.Timeout;
   gameLoopInterval?: NodeJS.Timeout;
   winnerId: string | null;
 
   // PvE Fields
   wave: number;
   pvePhase: PvEPhase;
-  shopCountdown: number;
+  shopReady: Set<string>;
   monsters: Monster[];
   boss: BaseBossEntity | null;
   coinsDropped: CoinDrop[];
@@ -96,7 +96,7 @@ export class GameService {
 
       wave: 1,
       pvePhase: 'WAVE_ACTIVE',
-      shopCountdown: 20,
+      shopReady: new Set(),
       monsters: [],
       boss: null,
       coinsDropped: [],
@@ -223,11 +223,11 @@ export class GameService {
         const wasHost = room.hostId === playerId;
         room.players.delete(playerId);
         room.readyMap.delete(playerId);
+        room.shopReady.delete(playerId);
 
         const nextHost = [...room.players.values()].find((player) => !(player instanceof BotEntity));
         if (!nextHost) {
           if (room.gameLoopInterval) clearInterval(room.gameLoopInterval);
-          clearTimeout(room.waveTransition);
           this.rooms.delete(roomId);
           return { roomId: null, wasHost };
         }
@@ -287,7 +287,7 @@ export class GameService {
     // PvE initialization
     room.wave = 1;
     room.pvePhase = 'WAVE_ACTIVE';
-    room.shopCountdown = 20;
+    room.shopReady.clear();
     room.monsters = [];
     room.boss = null;
     room.coinsDropped = [];
@@ -324,8 +324,6 @@ export class GameService {
       if (room.status === 'ENDED') {
         clearInterval(room.gameLoopInterval);
         room.gameLoopInterval = undefined;
-        clearTimeout(room.waveTransition);
-        room.waveTransition = undefined;
       }
     }, GAME_CONSTANTS.TICK_INTERVAL_MS);
 
@@ -338,6 +336,7 @@ export class GameService {
 
     const player = room.players.get(playerId);
     if (!player || !player.isAlive) return;
+    if (room.gameMode === 'PVE' && room.pvePhase === 'SHOP_PHASE') return;
 
     // Disable action if stunned or frozen
     if (player.isStunned || player.isFrozen) {
@@ -445,6 +444,15 @@ export class GameService {
     return this.pveWaveService.processShopPurchase(player, itemId);
   }
 
+  setShopReady(roomId: string, playerId: string, wave: number, ready: boolean): boolean {
+    const room = this.rooms.get(roomId);
+    if (!room || room.status !== 'PLAYING' || room.pvePhase !== 'SHOP_PHASE' ||
+      room.wave !== wave || !room.players.get(playerId)?.isAlive || typeof ready !== 'boolean') return false;
+    if (ready) room.shopReady.add(playerId);
+    else room.shopReady.delete(playerId);
+    return true;
+  }
+
   private updateRoomGameLoop(room: InternalRoom): void {
     room.tick += 1;
     const now = Date.now();
@@ -517,12 +525,10 @@ export class GameService {
     }[room.botDifficulty];
 
     if (room.tick % botActionInterval === 0) {
-      const enemies = Array.from(room.players.values())
-        .filter((p) => p.isAlive && !p.id.startsWith('bot_'))
-        .map((p) => ({ x: p.x, y: p.y }));
-
       for (const [pId, player] of room.players.entries()) {
         if (pId.startsWith('bot_') && player.isAlive && player instanceof BotEntity) {
+          const opponents = [...room.players.values()].filter(p => p.id !== pId && p.isAlive);
+          const enemies = opponents.filter(p => !p.isInBush || Math.abs(p.x - player.x) + Math.abs(p.y - player.y) <= 2);
           const decision = player.makeSmartDecision(
             room.map,
             room.bombs,
@@ -591,25 +597,21 @@ export class GameService {
           for (const player of alivePlayers) player.addCoins(GAME_CONSTANTS.FIRST_WAVE_REWARD);
         }
         room.pvePhase = 'SHOP_PHASE';
-        room.shopCountdown = 20;
+        room.shopReady.clear();
+        room.bombs = [];
+        room.nuclearWarning = null;
+        room.sandstormActive = false;
+        for (const player of alivePlayers) {
+          player.bombCount = 0;
+          player.direction = 'NONE';
+        }
       }
     }
 
-    // Giai đoạn 2: SHOP_PHASE (Đếm ngược 20s giữa các Wave)
-    else if (room.pvePhase === 'SHOP_PHASE') {
-      if (room.tick % GAME_CONSTANTS.TICK_RATE_HZ === 0) {
-        room.shopCountdown = Math.max(0, room.shopCountdown - 1);
-        if (room.shopCountdown === 0) {
-          // Bắt đầu Wave tiếp theo
-          room.pvePhase = 'WAVE_PREPARE';
-          room.waveTransition = setTimeout(() => {
-            if (room.status === 'PLAYING') {
-              this.initWave(room, room.wave + 1);
-              room.pvePhase = 'WAVE_ACTIVE';
-            }
-          }, 2000);
-        }
-      }
+    else if (room.pvePhase === 'SHOP_PHASE' && alivePlayers.every(p => room.shopReady.has(p.id))) {
+      room.shopReady.clear();
+      this.initWave(room, room.wave + 1);
+      room.pvePhase = 'WAVE_ACTIVE';
     }
   }
 
@@ -730,7 +732,7 @@ export class GameService {
     const living = alivePlayers.filter((player) => player.isAlive);
     const visible = living.filter((player) => !player.isInBush);
     const targets = visible.length ? visible : living;
-    const routes = new Map<number, { target: PlayerEntity; nextX: number; nextY: number }>();
+    const routes = new Map<number, { target: PlayerEntity; distance: number }>();
     const queue: { x: number; y: number }[] = [];
     const width = GAME_CONSTANTS.MAP_WIDTH;
     const steps = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -738,7 +740,7 @@ export class GameService {
     for (const target of targets) {
       const x = Math.round(target.x);
       const y = Math.round(target.y);
-      routes.set(y * width + x, { target, nextX: x, nextY: y });
+      routes.set(y * width + x, { target, distance: 0 });
       queue.push({ x, y });
     }
     for (let cursor = 0; cursor < queue.length; cursor++) {
@@ -749,29 +751,76 @@ export class GameService {
         const nextY = y + dy;
         const key = nextY * width + nextX;
         if (routes.has(key) || !this.canWalkOn(room, nextX, nextY)) continue;
-        routes.set(key, { target: route.target, nextX: x, nextY: y });
+        routes.set(key, { target: route.target, distance: route.distance + 1 });
         queue.push({ x: nextX, y: nextY });
       }
     }
 
+    const threats = AiBotService.blastDeadlines(room.map, room.bombs);
+    const occupied = new Set(room.monsters.filter(m => m.isAlive).map(m => m.y * width + m.x));
     for (const monster of room.monsters) {
       if (!monster.isAlive) continue;
+      if (monster.attackCue) {
+        if (now >= monster.attackCue.resolvesAt) {
+          const cue = monster.attackCue;
+          monster.attackCue = undefined;
+          const blastRadius = monster.type === 'KAMIKAZE' ? 1 : 0;
+          for (const target of living) {
+            if (Math.abs(target.x - cue.x) + Math.abs(target.y - cue.y) <= blastRadius) {
+              target.takeDamage(monster.damage, false);
+            }
+          }
+          room.explosions.push({ x: cue.x, y: cue.y, isCenter: true });
+          if (monster.type === 'KAMIKAZE') {
+            monster.isAlive = false;
+            occupied.delete(monster.y * width + monster.x);
+          }
+        }
+        continue;
+      }
       const route = routes.get(monster.y * width + monster.x);
       if (!route?.target.isAlive) continue;
-      const distance = Math.hypot(route.target.x - monster.x, route.target.y - monster.y);
-      if (monster.type === 'KAMIKAZE' && distance <= 1.4) {
-        monster.isAlive = false;
-        route.target.takeDamage(monster.damage, false);
-        room.explosions.push({ x: monster.x, y: monster.y, isCenter: true });
-      } else if (distance <= 1.2) {
+      const target = route.target;
+      const dx = target.x - monster.x;
+      const dy = target.y - monster.y;
+      const distance = Math.abs(dx) + Math.abs(dy);
+      const canShoot = monster.type === 'RANGED' && distance <= 5 && (dx === 0 || dy === 0) &&
+        Array.from({ length: Math.max(0, distance - 1) }, (_, i) => i + 1)
+          .every(i => this.canWalkOn(room, monster.x + Math.sign(dx) * i, monster.y + Math.sign(dy) * i));
+      if (canShoot || (monster.type === 'KAMIKAZE' && distance <= 1)) {
         if (now - monster.lastAttackAt >= monster.attackCooldown) {
           monster.lastAttackAt = now;
-          route.target.takeDamage(monster.damage, false);
+          monster.attackCue = monster.type === 'KAMIKAZE'
+            ? { x: monster.x, y: monster.y, resolvesAt: now + 950 }
+            : { x: target.x, y: target.y, resolvesAt: now + 650 };
         }
-      } else if (now >= monster.nextMoveAt && this.canWalkOn(room, route.nextX, route.nextY) &&
-        !room.monsters.some((other) => other !== monster && other.isAlive && other.x === route.nextX && other.y === route.nextY)) {
-        monster.x = route.nextX;
-        monster.y = route.nextY;
+      } else if (distance <= 1) {
+        if (now - monster.lastAttackAt >= monster.attackCooldown) {
+          monster.lastAttackAt = now;
+          target.takeDamage(monster.damage, false);
+        }
+      } else if (now >= monster.nextMoveAt) {
+        const reactsToBombs = monster.type === 'SPEED' || monster.type === 'ELITE';
+        const threatened = reactsToBombs && threats[monster.y][monster.x] <= now + 950;
+        const choices = steps.flatMap(([sx, sy]) => {
+          const x = monster.x + sx;
+          const y = monster.y + sy;
+          const key = y * width + x;
+          const next = routes.get(key);
+          if (!next || occupied.has(key) || !this.canWalkOn(room, x, y)) return [];
+          if (reactsToBombs && threats[y][x] <= now + 800) return [];
+          const detour = room.wave <= 3 ? -1 : 1;
+          if (!threatened && next.distance > route.distance + detour) return [];
+          return [{ x, y, distance: next.distance }];
+        }).sort((a, b) => a.distance - b.distance);
+        const next = choices[0];
+        if (!next) continue;
+        occupied.delete(monster.y * width + monster.x);
+        monster.direction = next.x > monster.x ? 'RIGHT' : next.x < monster.x ? 'LEFT' :
+          next.y > monster.y ? 'DOWN' : 'UP';
+        monster.x = next.x;
+        monster.y = next.y;
+        occupied.add(monster.y * width + monster.x);
         monster.nextMoveAt = now + Math.max(360, (room.wave <= 4 ? 760 : 630) / monster.speed);
       }
     }
@@ -792,17 +841,8 @@ export class GameService {
         return !nearest || distance(candidate) < distance(nearest) ? candidate : nearest;
       }, undefined);
       if (target) {
-        const dx = target.x - boss.x;
-        const dy = target.y - boss.y;
-        const steps = [[Math.sign(dx), 0], [0, Math.sign(dy)]];
-        if (Math.abs(dy) > Math.abs(dx)) steps.reverse();
-        const step = steps.find(([sx, sy]) => (sx || sy) &&
-          this.canWalkOn(room, boss.x + sx, boss.y + sy) &&
-          !alivePlayers.some(player => player.x === boss.x + sx && player.y === boss.y + sy));
-        if (step) {
-          boss.x += step[0];
-          boss.y += step[1];
-        }
+        const next = this.findBossStep(room, boss, target, alivePlayers);
+        if (next) ({ x: boss.x, y: boss.y } = next);
       }
     }
 
@@ -928,6 +968,26 @@ export class GameService {
           explodeAt: now + ((p?.warningMs as number) || 4000),
         };
         break;
+      }
+    }
+  }
+
+  private findBossStep(room: InternalRoom, boss: BaseBossEntity, target: PlayerEntity, players: PlayerEntity[]) {
+    const width = GAME_CONSTANTS.MAP_WIDTH;
+    const distance = (x: number, y: number) => Math.abs(target.x - x) + Math.abs(target.y - y);
+    const queue: { x: number; y: number; first?: { x: number; y: number } }[] = [{ x: boss.x, y: boss.y }];
+    const visited = new Set([boss.y * width + boss.x]);
+    for (let i = 0; i < queue.length; i++) {
+      const { x, y, first } = queue[i];
+      if (distance(x, y) <= 2) return first;
+      for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + sx;
+        const ny = y + sy;
+        const key = ny * width + nx;
+        if (visited.has(key) || !this.canWalkOn(room, nx, ny) ||
+          players.some(p => p.x === nx && p.y === ny)) continue;
+        visited.add(key);
+        queue.push({ x: nx, y: ny, first: first ?? { x: nx, y: ny } });
       }
     }
   }
@@ -1174,7 +1234,7 @@ export class GameService {
 
       wave: room.wave,
       pvePhase: room.pvePhase,
-      shopCountdown: room.shopCountdown,
+      shopReadyIds: room.pvePhase === 'SHOP_PHASE' ? [...room.shopReady] : undefined,
       boss: room.boss ? room.boss.toBossJSON() : null,
       monsters: room.monsters.map((m) => m.toJSON()),
       coinsDropped: [...room.coinsDropped],
