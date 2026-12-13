@@ -201,6 +201,7 @@ console.log('\n📌 [TEST NHÓM 5] Kiểm thử Cửa Hàng Inter-Wave & Mua s�
 assert(SHOP_ITEMS.length === 6, 'Cửa hàng có đủ 6 danh mục nâng cấp');
 const buyer = new PlayerEntity('buyer1', 'Char', '#10b981', 1, 1);
 buyer.coins = 20;
+buyer.takeDamage(60);
 
 // Mua khi thiếu tiền
 const failBuy = waveService.processShopPurchase(buyer, 'heal_50');
@@ -454,6 +455,28 @@ for (let wave = 1; wave <= 20; wave++) {
 }
 assert(progressionRoom.status === 'ENDED' && progressionRoom.winnerId !== null,
   'Sequential campaign reaches victory after wave 20');
+
+const regroup = new GameService(waveService);
+regroup.createRoom('verify-regroup', 'Regroup', 'leader', 'Leader', 'PVE');
+regroup.addPlayerToRoom('verify-regroup', 'partner', 'Partner');
+const regroupRoom = regroup.getRoom('verify-regroup');
+regroupRoom.status = 'PLAYING';
+regroup.initWave(regroupRoom, 5);
+const leader = regroupRoom.players.get('leader');
+const partner = regroupRoom.players.get('partner');
+partner.takeDamage(partner.hp, true);
+for (const monster of regroupRoom.monsters) monster.takeDamage(monster.hp);
+regroupRoom.boss.takeDamage(regroupRoom.boss.hp, true);
+regroupRoom.coinsDropped.push({ id: 'loot', x: 8, y: 7, amount: 20 });
+regroup.updatePvELoop(regroupRoom, Date.now());
+assert(leader.coins === 60 && regroupRoom.coinsDropped.length === 0,
+  'Boss clear pays the reward and partial salvage exactly once');
+assert(!regroup.buyShopItem('verify-regroup', 'leader', 'heal_50').success && leader.coins === 60,
+  'The shop keeps the player’s coins when healing would be wasted');
+regroup.setShopReady('verify-regroup', 'leader', 5, true);
+regroup.updatePvELoop(regroupRoom, Date.now());
+assert(regroupRoom.wave === 6 && partner.isAlive && partner.hp > 0 && partner.hp < partner.maxHp,
+  'A teammate rejoins at partial health after clearing a boss');
 
 console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passed} PASS, ${failed} FAIL`);
 console.log('======================================================');

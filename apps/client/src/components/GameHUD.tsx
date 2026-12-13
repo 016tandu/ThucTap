@@ -18,6 +18,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
   const minutes = Math.floor(snapshot.timeRemainingSec / 60);
   const seconds = String(snapshot.timeRemainingSec % 60).padStart(2, '0');
   const entrance = Math.max(0, Math.ceil(((snapshot.entranceEndsAt ?? 0) - snapshot.timestamp) / 1000));
+  const enemies = snapshot.monsters?.filter(monster => monster.isAlive).length ?? 0;
 
   return (
     <div className="game-hud-overlay">
@@ -59,9 +60,13 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
             <div className="wave-badge">
               Đợt <span className="wave-num">{snapshot.wave || 1}</span>/20
             </div>
-            {entrance > 0 && <div className="shop-phase-badge">Chuẩn bị · {entrance}s</div>}
+            {snapshot.pvePhase === 'WAVE_ACTIVE' && (
+              <div className="wave-badge wave-objective">
+                {entrance > 0 ? `Chuẩn bị · ${entrance}s` : `Còn ${enemies + (boss?.isAlive ? 1 : 0)} địch`}
+              </div>
+            )}
             <div className="biome-badge">
-              🌍 Biome:{' '}
+                🌍 Địa hình{' '}
               <strong>
                 {snapshot.biome === 'VILLAGE'
                   ? '🏡 Làng Mạc'
@@ -100,22 +105,22 @@ export const GameHUD: React.FC<GameHUDProps> = ({ snapshot, currentUserId, onBac
               )}
 
               <div className="stat-item">
-                <span className="stat-label">Bombs</span>
+                <span className="stat-label">Bom còn</span>
                 <span className="stat-val">
-                  💣 {me.bombCount}/{me.maxBombs}
+                  💣 {Math.max(0, me.maxBombs - me.bombCount)}/{me.maxBombs}
                 </span>
               </div>
               <div className="stat-item">
-                <span className="stat-label">Range</span>
+                <span className="stat-label">Tầm nổ</span>
                 <span className="stat-val">🔥 {me.bombRange}</span>
               </div>
               <div className="stat-item">
-                <span className="stat-label">Speed</span>
+                <span className="stat-label">Tốc độ</span>
                 <span className="stat-val">⚡ {me.speed}</span>
               </div>
               {!isPvE && (
                 <div className="stat-item">
-                  <span className="stat-label">Shield</span>
+                  <span className="stat-label">Khiên</span>
                   <span className="stat-val">{me.hasShield ? '🛡️ Bật' : '❌ Tắt'}</span>
                 </div>
               )}

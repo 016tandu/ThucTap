@@ -1053,6 +1053,17 @@ body {
   font-size: .875rem;
 }
 
+.pve-start-hint {
+  margin: .4rem auto;
+  color: #fde8bd;
+  text-align: center;
+  font-size: .875rem;
+}
+
+.wave-objective {
+  min-width: 8.5rem;
+}
+
 .shop-modal-header {
   display: flex;
   justify-content: space-between;

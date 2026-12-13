@@ -229,6 +229,9 @@ export class PvEWaveService {
     if (!item) {
       return { success: false, message: 'Vật phẩm không tồn tại trong danh mục Cửa hàng!' };
     }
+    if (item.effect.type === 'HEAL' && player.hp >= player.maxHp) {
+      return { success: false, message: 'Máu đã đầy. Xu của bạn được giữ lại.' };
+    }
 
     if (!player.spendCoins(item.cost)) {
       return {

@@ -4,6 +4,7 @@ import React, { useRef, useEffect } from 'react';
 import {
   GAME_CONSTANTS,
   playerStepMs,
+  traceBlast,
   PowerUpType,
   TileType,
   type GameSnapshot,
@@ -38,6 +39,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
     const monsterSteps = new Map<string, StepAnimation>();
     let defeatedBoss: { boss: NonNullable<GameSnapshot['boss']>; started: number } | null = null;
     const blastEffects = new Map<number, number>();
+    const warningTiles = new Map<number, number>();
     const tileSize = GAME_CONSTANTS.TILE_SIZE;
     const flame = document.createElement('canvas');
     flame.width = flame.height = tileSize;
@@ -110,6 +112,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
         }
         latest = snapshot;
 
+        warningTiles.clear();
+        for (const bomb of snapshot.bombs) {
+          for (const cell of traceBlast(snapshot.map, bomb.x, bomb.y, bomb.range)) {
+            const key = cell.y * GAME_CONSTANTS.MAP_WIDTH + cell.x;
+            warningTiles.set(key, Math.min(warningTiles.get(key) ?? Infinity, bomb.explodeAt));
+          }
+        }
+
         for (const cell of snapshot.explosions) {
           blastEffects.set(cell.y * GAME_CONSTANTS.MAP_WIDTH + cell.x,
             frameTime + GAME_CONSTANTS.EXPLOSION_DURATION_MS);
@@ -125,13 +135,25 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ snapshot, currentUserId 
       // 1. Draw Map Tiles by Biome (Village, Desert, Ice)
       tilemapManager.drawMap(ctx, snapshot.map, snapshot.biome || 'VILLAGE');
 
+      const now = Date.now();
+      ctx.lineWidth = 1.5;
+      for (const [key, deadline] of warningTiles) {
+        const remaining = deadline - now;
+        if (remaining > (snapshot.gameMode === 'PVE' ? 1150 : 620)) continue;
+        const x = key % GAME_CONSTANTS.MAP_WIDTH * tileSize;
+        const y = Math.floor(key / GAME_CONSTANTS.MAP_WIDTH) * tileSize;
+        ctx.fillStyle = remaining <= 420 ? 'rgba(239, 68, 68, .25)' : 'rgba(249, 115, 22, .16)';
+        ctx.strokeStyle = remaining <= 420 ? '#fed7aa' : 'rgba(251, 146, 60, .65)';
+        ctx.fillRect(x + 2, y + 2, tileSize - 4, tileSize - 4);
+        ctx.strokeRect(x + 5, y + 5, tileSize - 10, tileSize - 10);
+      }
+
       // 2. Draw Coin Drops (PvE)
       if (snapshot.coinsDropped && snapshot.coinsDropped.length > 0) {
         tilemapManager.drawCoinDrops(ctx, snapshot.coinsDropped);
       }
 
       // 3. Draw Power-up Items
-      const now = Date.now();
       for (const item of snapshot.powerUps) {
         const px = item.x * tileSize + tileSize / 2;
         const py = item.y * tileSize + tileSize / 2;

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   GAME_CONSTANTS,
   playerStepMs,
+  traceBlast,
   isBossHazardTile,
   type BossWarning,
   TileType,
@@ -53,6 +54,7 @@ interface InternalRoom {
   wave: number;
   pvePhase: PvEPhase;
   shopReady: Set<string>;
+  waveReward?: GameSnapshot['waveReward'];
   monsters: Monster[];
   boss: BaseBossEntity | null;
   coinsDropped: CoinDrop[];
@@ -288,6 +290,7 @@ export class GameService {
     room.wave = 1;
     room.pvePhase = 'WAVE_ACTIVE';
     room.shopReady.clear();
+    room.waveReward = undefined;
     room.monsters = [];
     room.boss = null;
     room.coinsDropped = [];
@@ -593,9 +596,14 @@ export class GameService {
         }
 
         // Chuyển sang WAVE_COMPLETED -> SHOP_PHASE
-        if (room.wave === 1) {
-          for (const player of alivePlayers) player.addCoins(GAME_CONSTANTS.FIRST_WAVE_REWARD);
-        }
+        const regroup = Boolean(room.boss);
+        const base = room.wave === 1 ? GAME_CONSTANTS.FIRST_WAVE_REWARD :
+          regroup ? 50 : Math.min(35, 18 + room.wave);
+        const salvagePerPlayer = Math.floor(room.coinsDropped.reduce((sum, coin) => sum + coin.amount, 0) /
+          (2 * alivePlayers.length));
+        room.waveReward = { base, salvagePerPlayer, regroup };
+        for (const player of alivePlayers) player.addCoins(base + salvagePerPlayer);
+        room.coinsDropped = [];
         room.pvePhase = 'SHOP_PHASE';
         room.shopReady.clear();
         room.bombs = [];
@@ -609,7 +617,16 @@ export class GameService {
     }
 
     else if (room.pvePhase === 'SHOP_PHASE' && alivePlayers.every(p => room.shopReady.has(p.id))) {
+      if (room.waveReward?.regroup) {
+        for (const player of room.players.values()) {
+          if (!player.isAlive && !(player instanceof BotEntity)) {
+            player.isAlive = true;
+            player.hp = player.currentHp = Math.ceil(player.maxHp * .45);
+          }
+        }
+      }
       room.shopReady.clear();
+      room.waveReward = undefined;
       this.initWave(room, room.wave + 1);
       room.pvePhase = 'WAVE_ACTIVE';
     }
@@ -655,6 +672,8 @@ export class GameService {
       player.lastMoveTime = 0;
       player.slideVelocity = undefined;
       player.isInBush = false;
+      player.isFrozen = player.isStunned = false;
+      player.freezeExpiresAt = player.stunExpiresAt = undefined;
       if (player.isAlive) {
         const spawn = spawns[index++ % spawns.length];
         player.x = spawn.x;
@@ -764,6 +783,7 @@ export class GameService {
         if (now >= monster.attackCue.resolvesAt) {
           const cue = monster.attackCue;
           monster.attackCue = undefined;
+          monster.nextMoveAt = now + (monster.type === 'MELEE' ? 850 : 400);
           const blastRadius = monster.type === 'KAMIKAZE' ? 1 : 0;
           for (const target of living) {
             if (Math.abs(target.x - cue.x) + Math.abs(target.y - cue.y) <= blastRadius) {
@@ -789,7 +809,7 @@ export class GameService {
           .every(i => this.canWalkOn(room, monster.x + Math.sign(dx) * i, monster.y + Math.sign(dy) * i));
       const beginnerStrike = room.wave <= 3 && monster.type === 'MELEE' && distance <= 1;
       if (canShoot || beginnerStrike || (monster.type === 'KAMIKAZE' && distance <= 1)) {
-        if (now - monster.lastAttackAt >= monster.attackCooldown) {
+        if (now >= monster.nextMoveAt && now - monster.lastAttackAt >= monster.attackCooldown) {
           monster.lastAttackAt = now;
           monster.attackCue = monster.type === 'KAMIKAZE'
             ? { x: monster.x, y: monster.y, resolvesAt: now + 950 }
@@ -1025,39 +1045,13 @@ export class GameService {
   }
 
   private triggerExplosion(room: InternalRoom, bomb: BombState): void {
-    const cells: ExplosionCell[] = [{ x: bomb.x, y: bomb.y, isCenter: true }];
-
-    const directions = [
-      { dx: 0, dy: -1 }, // UP
-      { dx: 0, dy: 1 },  // DOWN
-      { dx: -1, dy: 0 }, // LEFT
-      { dx: 1, dy: 0 },  // RIGHT
-    ];
-
-    for (const dir of directions) {
-      for (let r = 1; r <= bomb.range; r++) {
-        const cx = bomb.x + dir.dx * r;
-        const cy = bomb.y + dir.dy * r;
-
-        if (cx < 0 || cx >= GAME_CONSTANTS.MAP_WIDTH || cy < 0 || cy >= GAME_CONSTANTS.MAP_HEIGHT) {
-          break;
-        }
-
-        const tile = room.map[cy][cx];
-        if (tile === TileType.HARD_WALL) {
-          break;
-        }
-
-        cells.push({ x: cx, y: cy, isCenter: false });
-
-        if (tile === TileType.SOFT_BOX) {
-          room.map[cy][cx] = TileType.EMPTY;
-          this.maybeSpawnPowerUp(room, cx, cy);
-          break;
-        }
+    const cells = traceBlast(room.map, bomb.x, bomb.y, bomb.range);
+    for (const cell of cells) {
+      if (!cell.isCenter && room.map[cell.y][cell.x] === TileType.SOFT_BOX) {
+        room.map[cell.y][cell.x] = TileType.EMPTY;
+        this.maybeSpawnPowerUp(room, cell.x, cell.y);
       }
     }
-
     room.explosions.push(...cells);
 
     // 1. Sát thương lên người chơi
@@ -1237,6 +1231,7 @@ export class GameService {
       wave: room.wave,
       pvePhase: room.pvePhase,
       shopReadyIds: room.pvePhase === 'SHOP_PHASE' ? [...room.shopReady] : undefined,
+      waveReward: room.waveReward,
       boss: room.boss ? room.boss.toBossJSON() : null,
       monsters: room.monsters.map((m) => m.toJSON()),
       coinsDropped: [...room.coinsDropped],

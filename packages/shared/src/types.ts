@@ -211,6 +211,7 @@ export interface GameSnapshot {
   wave?: number;
   pvePhase?: PvEPhase;
   shopReadyIds?: string[];
+  waveReward?: { base: number; salvagePerPlayer: number; regroup: boolean };
   boss?: BossEntity | null;
   monsters?: MonsterEntity[];
   coinsDropped?: CoinDrop[];

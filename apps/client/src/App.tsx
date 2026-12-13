@@ -350,6 +350,9 @@ export function App() {
             }}
           />
           <GameCanvas snapshot={gameSnapshot} currentUserId={socket.id || socketId} />
+          {gameSnapshot?.gameMode === 'PVE' && gameSnapshot.wave === 1 && (
+            <p className="pve-start-hint">WASD hoặc phím mũi tên để di chuyển · Space đặt bom · Rời ô viền cam trước khi nổ</p>
+          )}
 
           {/* Inter-Wave Shop Modal */}
           {shopOpen && gameSnapshot && !gameSnapshot.isGameOver && (
@@ -360,7 +363,7 @@ export function App() {
               onReady={(ready) => currentRoom && socket.emit(WS_EVENTS.PVE.SHOP_READY, {
                 roomId: currentRoom.id, wave: gameSnapshot.wave ?? 1, ready,
               })}
-              wave={gameSnapshot.wave ?? 1}
+              reward={gameSnapshot.waveReward}
               player={gameSnapshot.players[socket.id || socketId]}
               onBuyItem={handleBuyShopItem}
               isConnected={isConnected}

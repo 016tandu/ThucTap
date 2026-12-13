@@ -1,6 +1,5 @@
 import React from 'react';
-import { GAME_CONSTANTS } from '@bombarena/shared';
-import type { PlayerState, ShopItem } from '@bombarena/shared';
+import type { GameSnapshot, PlayerState, ShopItem } from '@bombarena/shared';
 
 const CLIENT_SHOP_ITEMS: ShopItem[] = [
   {
@@ -58,14 +57,14 @@ interface ShopModalProps {
   readyCount: number;
   teamSize: number;
   onReady: (ready: boolean) => void;
-  wave: number;
+  reward?: GameSnapshot['waveReward'];
   player: PlayerState | undefined;
   onBuyItem: (itemId: string) => void;
   isConnected: boolean;
   result: string | null;
 }
 
-export const ShopModal: React.FC<ShopModalProps> = ({ ready, readyCount, teamSize, onReady, wave, player, onBuyItem, isConnected, result }) => {
+export const ShopModal: React.FC<ShopModalProps> = ({ ready, readyCount, teamSize, onReady, reward, player, onBuyItem, isConnected, result }) => {
   const coins = player?.coins ?? 0;
 
   return (
@@ -78,8 +77,8 @@ export const ShopModal: React.FC<ShopModalProps> = ({ ready, readyCount, teamSiz
             <div>
               <h3>Cửa hàng chiến binh</h3>
               <p className="shop-subtitle">
-                {wave === 1 && player?.isAlive
-                  ? `Thưởng hoàn thành đợt 1: +${GAME_CONSTANTS.FIRST_WAVE_REWARD} xu`
+                {reward && player?.isAlive
+                  ? `Thưởng qua đợt +${reward.base} xu${reward.salvagePerPlayer ? ` · Thu hồi +${reward.salvagePerPlayer} xu` : ''}`
                   : 'Nâng cấp hoặc hồi phục trước đợt tiếp theo'}
               </p>
             </div>
@@ -103,13 +102,18 @@ export const ShopModal: React.FC<ShopModalProps> = ({ ready, readyCount, teamSiz
         )}
 
         {result && <p className="shop-subtitle" role="status">{result}</p>}
+        {reward?.regroup && !player?.isAlive && (
+          <p className="shop-subtitle">Đã hạ thủ lĩnh. Bạn sẽ trở lại khi đội vào đợt mới.</p>
+        )}
 
         {/* Item Grid */}
         <div className="shop-items-grid">
           {CLIENT_SHOP_ITEMS.map((item) => {
             const canAfford = coins >= item.cost;
-            const canBuy = isConnected && !!player?.isAlive && canAfford;
-            const label = !isConnected ? 'Mất kết nối' : !player?.isAlive ? 'Đã bị hạ' : canAfford ? 'Mua' : 'Thiếu xu';
+            const fullHp = item.effect.type === 'HEAL' && player && player.hp >= player.maxHp;
+            const canBuy = isConnected && !!player?.isAlive && canAfford && !fullHp;
+            const label = !isConnected ? 'Mất kết nối' : !player?.isAlive ? 'Đã bị hạ' :
+              fullHp ? 'Đầy máu' : canAfford ? 'Mua' : 'Thiếu xu';
 
             return (
               <div key={item.id} className={`shop-item-card ${canAfford ? 'affordable' : 'unaffordable'}`}>

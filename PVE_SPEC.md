@@ -4,6 +4,10 @@ Chủ phòng chọn PvE và chờ các thành viên báo sẵn sàng. Máy chủ
 
 Cửa hàng mở đến khi tất cả thành viên còn sống bấm **Tiếp tục**. Người đã sẵn sàng có thể đổi ý khi đang chờ đồng đội. Bom còn trên sân được dọn lúc cửa hàng mở.
 
+Các ô nằm trong tầm bom được đánh dấu ngay trước khi nổ. Hồ sơ tầm nổ dùng chung cho hiển thị, luật va chạm và AI. Hộp nhận vụ nổ rồi chặn tia, còn tường cứng chặn tia ngay trước ô tường.
+
+Người còn sống nhận xu khi qua đợt. Một nửa xu chưa nhặt được chia cho người còn sống, làm tròn xuống. Nhặt trực tiếp trên sân nhận đủ. Sau mỗi boss giữa chiến dịch, đồng đội đã gục trở lại với một phần máu khi nhóm tiếp tục. Cửa hàng giữ nguyên xu nếu người chơi thử mua hồi máu lúc HP đã đầy.
+
 Quái bắn xa cần đường ngắm thông thoáng, đánh dấu ô đích trước khi bắn. Quái tự nổ đánh dấu ô sát thương trước khi phát nổ. Quái cận chiến trong ba đợt đầu cũng báo ô sắp trúng. Quái nhanh và tinh anh có thể đổi đường khi nhận diện bom sắp nổ. Boss tìm đường trên lưới để tiếp cận người chơi.
 
 | Đợt | Thủ lĩnh | Tạo hình | Cơ chế |

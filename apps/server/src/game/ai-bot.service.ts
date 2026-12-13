@@ -1,6 +1,7 @@
 import {
   GAME_CONSTANTS,
   playerStepMs,
+  traceBlast,
   TileType,
   type Direction,
   type PlayerInputPayload,
@@ -20,25 +21,10 @@ export class AiBotService {
     { dx: -1, dy: 0, dir: 'LEFT' }, { dx: 1, dy: 0, dir: 'RIGHT' },
   ] as const;
 
-  private static blastTiles(map: number[][], x: number, y: number, range: number) {
-    const cells = [{ x, y }];
-    for (const { dx, dy } of this.moves) {
-      for (let step = 1; step <= range; step++) {
-        const tx = x + dx * step;
-        const ty = y + dy * step;
-        const tile = map[ty]?.[tx];
-        if (tile === undefined || tile === TileType.HARD_WALL) break;
-        cells.push({ x: tx, y: ty });
-        if (tile === TileType.SOFT_BOX) break;
-      }
-    }
-    return cells;
-  }
-
   static blastDeadlines(map: number[][], bombs: BombState[]): number[][] {
     const deadlines = map.map(row => row.map(() => Infinity));
     for (const bomb of bombs) {
-      for (const { x, y } of this.blastTiles(map, bomb.x, bomb.y, bomb.range)) {
+      for (const { x, y } of traceBlast(map, bomb.x, bomb.y, bomb.range)) {
         if (deadlines[y]?.[x] !== undefined) deadlines[y][x] = Math.min(deadlines[y][x], bomb.explodeAt);
       }
     }
@@ -83,7 +69,7 @@ export class AiBotService {
     let bestScore = -Infinity;
     for (let i = 0; i < route.length; i++) {
       const tile = route[i];
-      const splash = this.blastTiles(map, tile.x, tile.y, range);
+      const splash = traceBlast(map, tile.x, tile.y, range);
       const hits = splash.filter(cell => enemies.some(enemy => enemy.x === cell.x && enemy.y === cell.y)).length;
       const boxes = splash.filter(cell => map[cell.y]?.[cell.x] === TileType.SOFT_BOX).length;
       const distance = Math.min(12, ...enemies.map(enemy => Math.abs(enemy.x - tile.x) + Math.abs(enemy.y - tile.y)));
@@ -120,43 +106,12 @@ export class AiBotService {
    * 1. Tính toán ma trận Danger Map (các ô nằm trong tầm nổ chữ thập của tất cả bom đang đếm ngược)
    */
   public static getDangerMap(map: number[][], bombs: BombState[]): boolean[][] {
-    const height = map.length;
-    const width = map[0]?.length || 0;
-    const danger: boolean[][] = Array.from({ length: height }, () => Array(width).fill(false));
-
-    const directions = [
-      { dx: 0, dy: -1 }, // UP
-      { dx: 0, dy: 1 },  // DOWN
-      { dx: -1, dy: 0 }, // LEFT
-      { dx: 1, dy: 0 },  // RIGHT
-    ];
-
+    const danger = map.map(row => row.map(() => false));
     for (const bomb of bombs) {
-      const bx = Math.round(bomb.x);
-      const by = Math.round(bomb.y);
-
-      if (by >= 0 && by < height && bx >= 0 && bx < width) {
-        danger[by][bx] = true;
-      }
-
-      for (const dir of directions) {
-        for (let r = 1; r <= bomb.range; r++) {
-          const cx = bx + dir.dx * r;
-          const cy = by + dir.dy * r;
-
-          if (cx < 0 || cx >= width || cy < 0 || cy >= height) break;
-
-          const tile = map[cy][cx];
-          if (tile === TileType.HARD_WALL) break;
-
-          danger[cy][cx] = true;
-
-          // Vụ nổ dừng lại khi gặp thùng gỗ
-          if (tile === TileType.SOFT_BOX) break;
-        }
+      for (const { x, y } of traceBlast(map, Math.round(bomb.x), Math.round(bomb.y), bomb.range)) {
+        if (danger[y]?.[x] !== undefined) danger[y][x] = true;
       }
     }
-
     return danger;
   }
 
